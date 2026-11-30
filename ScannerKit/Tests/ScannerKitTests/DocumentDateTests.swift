@@ -17,6 +17,15 @@ struct DocumentDateTests {
     }
 
     @Test(arguments: [
+        ["Facture n° FA-1042 · Client n° C-0198 · Date : 08/07/2026", "Période du 01/06/2026 au 30/06/2026"],
+        ["Invoice no. 1042 | Customer C-0198 | Invoice date: 8 July 2026", "Billing period 1 June 2026 to 30 June 2026"],
+        ["Invoice no. 1042 | Customer C-0198 | Due date: 28 July 2026", "Date: 8 July 2026"],
+    ])
+    func readsTheDateFieldAfterOtherFieldsOnTheSameLine(texts: [String]) {
+        #expect(dates(texts) == ["2026-07-08", "2026-07-08"])
+    }
+
+    @Test(arguments: [
         ["8 juillet 2026", "Merci de nous retourner ce formulaire complété et signé le 22/07/2026"],
         ["8. Juli 2026", "Wir freuen uns, Sie zu unserem Tag der offenen Tür einzuladen, am Mittwoch, den 22.07.2026"],
     ])

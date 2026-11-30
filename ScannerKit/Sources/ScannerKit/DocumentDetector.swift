@@ -854,7 +854,8 @@ public struct DocumentDetector: Sendable {
             let next = index + 1 < matches.count ? Self.trimmed(text[match.range.upperBound..<matches[index + 1].range.lowerBound]) : nil
             if let next, DocumentVocabulary.periodEnds.contains(next) { return nil }
 
-            var label = Self.trimmed(text[text.startIndex..<(isPeriodEnd ? matches[0].range.lowerBound : match.range.lowerBound)])
+            let prefix = text[text.startIndex..<(isPeriodEnd ? matches[0].range.lowerBound : match.range.lowerBound)]
+            var label = Self.trimmed(prefix.split(omittingEmptySubsequences: false, whereSeparator: { "·|;".contains($0) }).last ?? "")
             if label.isEmpty, let header = page.line(over: line).map({ Self.trimmed(Substring($0.folded)) }), DocumentVocabulary.dateNouns.contains(header), !isDateColumn(under: line, page: page) {
                 label = header
             } else if label.isEmpty, let neighbor = page.neighbor(of: line, toTheRight: false) {
