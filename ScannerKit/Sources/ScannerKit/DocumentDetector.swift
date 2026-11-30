@@ -452,8 +452,8 @@ public struct DocumentDetector: Sendable {
             let inHeader = (line.frame.minY < 0.3 && (line.frame.minX < 0.5 || isKnownName)) || (line.frame.minY < 0.12 && page.isLarge(line))
             guard inHeader, line.confidence > 0.5 || (line.confidence >= 0.5 && isConfirmed(line, by: evidence)), (3...60).contains(text.count), line.words.count <= 8, Double(letters) >= Double(text.count) * 0.6, digits <= 2,
                   !(text.first?.isNumber ?? false), !text.contains("@"), !text.contains(":"), !text.lowercased().contains("www."), IssuerEvidence.domains(in: text).isEmpty,
-                  let first = line.words.first else { return false }
-            if DocumentVocabulary.recipientPrefixes.contains(first.undottedKey) || startsWithConnector(line) { return false }
+                  !line.words.isEmpty else { return false }
+            if startsLikeRecipientOrGreeting(line) || startsWithConnector(line) { return false }
             if isAddress(line) && !page.isLarge(line) || issuerName(of: line).isEmpty { return false }
             return !indices.contains { index in
                 clues[index].contains { match in
@@ -468,6 +468,14 @@ public struct DocumentDetector: Sendable {
     }
 
     private static let emblems = Set(DocumentVocabulary.emblems.map(letters))
+
+    /// "Mme Camille Arnaud", "À l'attention de Camille Arnaud", "Bonjour Camille,", "Merci de votre visite".
+    private static func startsLikeRecipientOrGreeting(_ line: Line) -> Bool {
+        let words = line.words.map(\.undottedKey)
+        guard let first = words.first else { return false }
+        return DocumentVocabulary.recipientPrefixes.contains(first) || DocumentVocabulary.greetings.contains(first)
+            || (2...3).contains { count in words.count >= count && DocumentVocabulary.recipientPrefixes.contains(words.prefix(count).joined(separator: " ")) }
+    }
 
     /// The lines with an amount printed on their right, as the rows of a receipt or a table: "TOTAL", "Card", "Pain aux noix"; never the issuer.
     private static func amountLabels(of page: Page) -> Set<Int> {

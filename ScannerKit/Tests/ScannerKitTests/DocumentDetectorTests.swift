@@ -367,6 +367,12 @@ struct DocumentDetectorTests {
         #expect(detector.detect(lines: lines).details.issuer == "Cabinet")
     }
 
+    @Test(arguments: ["Bonjour Camille ARNAUD,", "MERCI DE VOTRE VISITE", "À l'attention de Madame Camille Arnaud", "Mister Jordan Ellery"])
+    func neverTakesAGreetingOrTheReaderAsTheIssuer(text: String) {
+        let lines = [line(text, y: 0.1, height: 0.02), line("Lorem ipsum", y: 0.5)]
+        #expect(detector.detect(lines: lines).details.issuer == nil)
+    }
+
     @Test func neverTakesALineWithoutANameAsTheIssuer() {
         let lines = [line("(Bitte bei Rückfragen angeben)", y: 0.04, height: 0.03), line("Lorem ipsum", y: 0.5)]
         let detected = detector.detect(lines: lines)

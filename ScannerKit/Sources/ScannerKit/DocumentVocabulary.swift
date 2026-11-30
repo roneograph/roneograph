@@ -323,8 +323,15 @@ enum DocumentVocabulary {
 
     /// The first words of a recipient line: "Mme", "Herrn", "Sig.ra".
     static let recipientPrefixes: Set<String> = [
-        "m", "mme", "mlle", "madame", "monsieur", "mr", "mrs", "ms", "miss", "herr", "herrn", "frau", "sr", "sra", "srta", "d", "dna", "don", "dona",
-        "sig", "sigra", "signor", "signora", "gentile", "gentma", "gentmo", "egregio", "spettle", "attn", "a l'attention",
+        "m", "mme", "mlle", "madame", "monsieur", "mr", "mrs", "ms", "miss", "mister", "messrs", "herr", "herrn", "frau", "sr", "sra", "srta", "d",
+        "dna", "don", "dona", "sig", "sigra", "signor", "signora", "gentile", "gentma", "gentmo", "egregio", "spettle", "attn", "a l'attention",
+        "to the attention", "z.hd", "zhd", "c/o",
+    ]
+
+    /// The first words of greetings and thanks, which name the reader or nobody: "Bonjour Camille", "Merci de votre visite".
+    static let greetings: Set<String> = [
+        "hello", "hi", "thank", "thanks", "bonjour", "bonsoir", "merci", "hallo", "danke", "buongiorno", "buonasera", "ciao", "grazie", "hola",
+        "gracias",
     ]
 
     /// The first words of a professional who issues documents in their own name.
