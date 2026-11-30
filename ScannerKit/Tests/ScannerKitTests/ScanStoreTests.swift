@@ -25,6 +25,16 @@ final class ScanStoreTests {
         #expect(store.all().last?.pages == old.pages)
     }
 
+    @Test func keepsObservedIssuerEvidenceApartFromTheEditedIssuerWhenReloaded() throws {
+        var scan = Scan(created: Date(timeIntervalSince1970: 1_800_000_000), name: "Harbor Point invoice")
+        scan.issuerKeys = IssuerKeys(evidence: ["northwindlabs.example", "123456789"], issuer: "NorthwindLabs", layoutIssuer: "Harbor Point", isKnown: true)
+        scan.details = DocumentDetails(documentType: .invoice, issuer: "Harbor Point")
+        scan.areDetailsEditedByUser = true
+        try store.save(scan)
+
+        #expect(store.all() == [scan])
+    }
+
     @Test func keepsAScanWhoseFileCannotBeReadForNow() throws {
         let scan = Scan(name: "Locked")
         try store.save(scan)
