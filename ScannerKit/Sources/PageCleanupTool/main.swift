@@ -3,9 +3,10 @@ import Foundation
 import ImageIO
 import ScannerKit
 
-// Usage: page-cleanup <output directory> <page images...>
-// Writes the automatic result and every look of each page, prints the analysis,
+// Usage: page-cleanup <output directory> <page images or .text.json files...>
+// Writes the automatic result and every look of each page, its text as <name>.text.json, prints the analysis,
 // then writes scan.pdf with all pages in their automatic look.
+// A .text.json file written by an earlier run is only detected again, in a fraction of the time.
 // The details and the PDF are made by the app's ScanProcessor, on a scan kept in a temporary folder
 // whose flat pages are the files given, or the file turned upright when it says it is turned.
 let arguments = CommandLine.arguments.dropFirst()
@@ -25,8 +26,25 @@ let processor = ScanProcessor(store: store, paper: .a4)
 var scan = Scan(name: "Scan")
 try FileManager.default.createDirectory(at: store.directory(of: scan.id), withIntermediateDirectories: true)
 
+struct PageText: Codable {
+    var aspectRatio: Double
+    var lines: [TextLine]
+}
+
+func printDetails(of document: DetectedDocument) {
+    let details = document.details
+    print("  names: \(FileNamer.names(for: document.parts, date: .now))")
+    print("  details: \(details.documentType.rawValue) · issuer \(details.issuer ?? "-") · date \(details.date.map(FileNamer.isoDate) ?? "-") · number \(details.number ?? "-") · keys \(document.issuerKeys)")
+}
+
 for path in arguments.dropFirst() {
     let url = URL(filePath: path)
+    if path.hasSuffix(".text.json") {
+        let text = try JSONDecoder().decode(PageText.self, from: Data(contentsOf: url))
+        printDetails(of: DocumentDetector().detect(lines: text.lines, aspectRatio: text.aspectRatio))
+        print("\(url.lastPathComponent.dropLast(".text.json".count)): text, ")
+        continue
+    }
     guard let page = CIImage(contentsOf: url, options: [.applyOrientationProperty: true]) else {
         print("\(url.lastPathComponent): cannot read")
         continue
@@ -43,9 +61,9 @@ for path in arguments.dropFirst() {
             let document = try await processor.detectDocument(on: scanPage, flat: page, scanID: scan.id)
             let lines = store.text(of: scanPage, scanID: scan.id) ?? []
             print(String(format: "  text: %d lines, %d characters, %.0f ms", lines.count, lines.reduce(0) { $0 + $1.text.count }, Date().timeIntervalSince(reading) * 1000))
-            let details = document.details
-            print("  names: \(FileNamer.names(for: document.parts, date: .now))")
-            print("  details: \(details.documentType.rawValue) · issuer \(details.issuer ?? "-") · date \(details.date.map(FileNamer.isoDate) ?? "-") · number \(details.number ?? "-") · keys \(document.issuerKeys)")
+            let text = PageText(aspectRatio: image.extent.width / image.extent.height, lines: lines)
+            try JSONEncoder().encode(text).write(to: output.appending(path: "\(name).text.json"))
+            printDetails(of: document)
         }
         guard let data = extractor.jpegData(of: image, quality: 0.8) else { continue }
         try data.write(to: output.appending(path: "\(name)-\(look?.rawValue ?? "auto").jpg"))
@@ -60,8 +78,9 @@ for path in arguments.dropFirst() {
     print(String(format: "%@: %@, %@, skew %.2f°, color %.4f, picture %.3f, line %.4f, analysis %.0f ms", name, analysis.suggestedLook.rawValue, analysis.orientation.rawValue, analysis.skewDegrees, analysis.colorFraction, analysis.pictureFraction, analysis.textLineHeight ?? 0, analyzed.timeIntervalSince(started) * 1000))
 }
 
-let started = Date()
-let data = try await processor.pdfData(of: scan)
-try data.write(to: output.appending(path: "scan.pdf"))
-print(String(format: "scan.pdf: %d pages, %d KB, %d KB per page, %.0f ms", scan.pages.count, data.count / 1024, data.count / 1024 / max(1, scan.pages.count), Date().timeIntervalSince(started) * 1000))
-
+if !scan.pages.isEmpty {
+    let started = Date()
+    let data = try await processor.pdfData(of: scan)
+    try data.write(to: output.appending(path: "scan.pdf"))
+    print(String(format: "scan.pdf: %d pages, %d KB, %d KB per page, %.0f ms", scan.pages.count, data.count / 1024, data.count / 1024 / max(1, scan.pages.count), Date().timeIntervalSince(started) * 1000))
+}
