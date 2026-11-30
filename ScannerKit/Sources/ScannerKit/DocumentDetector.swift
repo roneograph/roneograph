@@ -436,7 +436,7 @@ public struct DocumentDetector: Sendable {
                   !(text.first?.isNumber ?? false), !text.contains("@"), !text.contains(":"), !text.lowercased().contains("www."), IssuerEvidence.domains(in: text).isEmpty,
                   let first = line.words.first else { return false }
             if DocumentVocabulary.recipientPrefixes.contains(first.undottedKey) || startsWithConnector(line) { return false }
-            if isAddress(line) && !page.isLarge(line) { return false }
+            if isAddress(line) && !page.isLarge(line) || issuerName(of: line).isEmpty { return false }
             return !indices.contains { index in
                 clues[index].contains { match in
                     switch match.tag.evidence {

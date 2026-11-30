@@ -338,6 +338,13 @@ struct DocumentDetectorTests {
         #expect(detector.detect(lines: lines).details.issuer == "Cabinet")
     }
 
+    @Test func neverTakesALineWithoutANameAsTheIssuer() {
+        let lines = [line("(Bitte bei Rückfragen angeben)", y: 0.04, height: 0.03), line("Lorem ipsum", y: 0.5)]
+        let detected = detector.detect(lines: lines)
+        #expect(detected.details.issuer == nil)
+        #expect(detected.issuerKeys.isEmpty)
+    }
+
     @Test func neverTakesTheEndOfAWrappedSentenceAsTheIssuer() {
         let lines = [
             line("Objet : Relevé de vos consommations", y: 0.25, height: 0.012),
