@@ -3,15 +3,28 @@ import Foundation
 import ImageIO
 import ScannerKit
 
-// Usage: page-cleanup <output directory> <page images or .text.json files...>
+// Usage: page-cleanup [--known-issuers <file.json>] <output directory> <page images or .text.json files...>
+// The known issuers are a JSON list of names for every page, or an object giving the list of each page by its name.
 // Writes the automatic result and every look of each page, its text as <name>.text.json, prints the analysis,
 // then writes scan.pdf with all pages in their automatic look.
 // A .text.json file written by an earlier run is only detected again, in a fraction of the time.
 // The details and the PDF are made by the app's ScanProcessor, on a scan kept in a temporary folder
 // whose flat pages are the files given, or the file turned upright when it says it is turned.
-let arguments = CommandLine.arguments.dropFirst()
+var arguments = CommandLine.arguments.dropFirst()
+var knownIssuers: (String) -> KnownIssuers = { _ in KnownIssuers() }
+if arguments.first == "--known-issuers", arguments.count >= 2 {
+    let data = try Data(contentsOf: URL(filePath: arguments.dropFirst().first!))
+    if let names = try? JSONDecoder().decode([String].self, from: data) {
+        let known = KnownIssuers(names)
+        knownIssuers = { _ in known }
+    } else {
+        let names = try JSONDecoder().decode([String: [String]].self, from: data)
+        knownIssuers = { KnownIssuers(names[$0] ?? []) }
+    }
+    arguments = arguments.dropFirst(2)
+}
 guard arguments.count >= 2 else {
-    FileHandle.standardError.write(Data("Usage: page-cleanup <output directory> <page images...>\n".utf8))
+    FileHandle.standardError.write(Data("Usage: page-cleanup [--known-issuers <file.json>] <output directory> <page images...>\n".utf8))
     exit(1)
 }
 let output = URL(filePath: arguments.first!)
@@ -41,8 +54,9 @@ for path in arguments.dropFirst() {
     let url = URL(filePath: path)
     if path.hasSuffix(".text.json") {
         let text = try JSONDecoder().decode(PageText.self, from: Data(contentsOf: url))
-        printDetails(of: DocumentDetector().detect(lines: text.lines, aspectRatio: text.aspectRatio))
-        print("\(url.lastPathComponent.dropLast(".text.json".count)): text, ")
+        let name = String(url.lastPathComponent.dropLast(".text.json".count))
+        printDetails(of: DocumentDetector().detect(lines: text.lines, aspectRatio: text.aspectRatio, knownIssuers: knownIssuers(name)))
+        print("\(name): text, ")
         continue
     }
     guard let page = CIImage(contentsOf: url, options: [.applyOrientationProperty: true]) else {
@@ -58,7 +72,7 @@ for path in arguments.dropFirst() {
         let image = cleaner.render(page, analysis: analysis, look: look ?? analysis.suggestedLook)
         if look == nil {
             let reading = Date()
-            let document = try await processor.detectDocument(on: scanPage, flat: page, scanID: scan.id)
+            let document = try await processor.detectDocument(on: scanPage, flat: page, scanID: scan.id, knownIssuers: knownIssuers(name))
             let lines = store.text(of: scanPage, scanID: scan.id) ?? []
             print(String(format: "  text: %d lines, %d characters, %.0f ms", lines.count, lines.reduce(0) { $0 + $1.text.count }, Date().timeIntervalSince(reading) * 1000))
             let text = PageText(aspectRatio: image.extent.width / image.extent.height, lines: lines)
