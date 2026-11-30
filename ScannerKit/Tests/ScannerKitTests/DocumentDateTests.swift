@@ -117,8 +117,8 @@ struct DocumentDateTests {
     }
 
     @Test(arguments: [
-        ["Date d’échéance : 28/07/2026", "Facture du 08/07/2026"],
-        ["Date d'échéance : 28/07/2026", "Facture du 08/07/2026"],
+        ["Date d’échéance : 28/07/2026", "Période du 01/06/2026 au 08/07/2026"],
+        ["Date d'échéance : 28/07/2026", "Période du 01/06/2026 au 08/07/2026"],
         ["Date d’émission : 08/07/2026", "Date : 01/07/2026"],
     ])
     func readsLabelsWithEitherApostrophe(texts: [String]) {
