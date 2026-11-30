@@ -90,14 +90,21 @@ public struct DocumentDetector: Sendable {
     }
 
     /// Lines read as one, as tall as the tallest so it is not more prominent than its parts.
+    /// A logo cut with a hyphen, as "KRAFTWERKE-" over "lindau", loses the hyphen, and each part is calmed down: "Kraftwerke Lindau".
     private static func joined(_ lines: [Line]) -> Line {
         let minX = lines.map(\.frame.minX).min() ?? 0
         let maxX = lines.map(\.frame.maxX).max() ?? 0
+        let isHyphenated = lines.dropLast().contains { $0.text.hasSuffix("-") }
+        let texts = lines.map { line in
+            guard isHyphenated else { return line.text }
+            let text = line.text.hasSuffix("-") ? String(line.text.dropLast()) : line.text
+            return titleCased(text.split(whereSeparator: \.isWhitespace).map(String.init))
+        }
         return Line(
-            text: lines.map(\.text).joined(separator: " "),
+            text: texts.joined(separator: " "),
             frame: CGRect(x: minX, y: lines[0].frame.minY, width: maxX - minX, height: lines.map(\.frame.height).max() ?? 0),
             confidence: lines.map(\.confidence).min() ?? 0,
-            tokens: lines.flatMap(\.tokens),
+            tokens: isHyphenated ? texts.joined(separator: " ").split(whereSeparator: \.isWhitespace).map(Token.init) : lines.flatMap(\.tokens),
             folded: lines.map(\.folded).joined(separator: " "),
             isOwn: lines.contains(where: \.isOwn)
         )
@@ -563,9 +570,10 @@ public struct DocumentDetector: Sendable {
     private static func continues(_ line: Line, after previous: Line, on page: Page) -> Bool {
         guard isRightUnder(line, previous) else { return false }
         if startsWithConnector(line) || endsWithSmallWord(previous) || (isCapitals(previous) && isCapitals(line) && startsWithConnector(line, inCapitals: true)) { return true }
-        let sameSize = max(line.frame.height, previous.frame.height) < min(line.frame.height, previous.frame.height) * 1.3
         let isShort = previous.words.count <= 2 && line.words.count <= 2
-        return page.isLarge(line) && page.isLarge(previous) && sameSize && isShort && line.text.first?.isUppercase == true
+        if isShort && previous.text.hasSuffix("-") && previous.text.dropLast().last?.isLetter == true && line.text.first?.isLetter == true { return true }
+        let sameSize = max(line.frame.height, previous.frame.height) < min(line.frame.height, previous.frame.height) * 1.3
+        return (page.isLarge(line) || page.isLarge(previous)) && sameSize && isShort && line.text.first?.isUppercase == true
     }
 
     /// Right under the line above, starting at its left edge or within it, or centered on it as in a logo.

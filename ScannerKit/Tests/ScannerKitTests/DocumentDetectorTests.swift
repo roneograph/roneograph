@@ -320,6 +320,23 @@ struct DocumentDetectorTests {
         #expect(detector.detect(lines: lines).details.issuer == "Atelier Brunel")
     }
 
+    @Test func readsALogoCutWithAHyphenAsOneName() {
+        let lines = [
+            TextLine(text: "KRAFTWERKE-", frame: CGRect(x: 0.7, y: 0.02, width: 0.2, height: 0.02)),
+            TextLine(text: "lindau", frame: CGRect(x: 0.72, y: 0.042, width: 0.18, height: 0.028)),
+            line("Lorem ipsum", y: 0.5),
+        ]
+        #expect(detector.detect(lines: lines).details.issuer == "Kraftwerke Lindau")
+    }
+
+    @Test func readsALogoOnTwoLinesAsOneNameWhenOnlyOneIsLarge() {
+        let lines = [
+            TextLine(text: "KRAFTWERKE", frame: CGRect(x: 0.6, y: 0.06, width: 0.15, height: 0.015)),
+            TextLine(text: "LINDAU", frame: CGRect(x: 0.6, y: 0.077, width: 0.12, height: 0.018)),
+        ] + (0..<6).map { line("Lorem ipsum", y: 0.5 + Double($0) * 0.02) }
+        #expect(detector.detect(lines: lines).details.issuer == "Kraftwerke Lindau")
+    }
+
     @Test func keepsALargeNameApartFromASmallerLineUnderIt() {
         let lines = [line("Northwind Power", y: 0.04, height: 0.03), line("Energy Services", y: 0.071, height: 0.016), line("Lorem ipsum", y: 0.5), line("Dolor sit amet", y: 0.52)]
         #expect(detector.detect(lines: lines).details.issuer == "Northwind Power")
