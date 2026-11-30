@@ -124,6 +124,18 @@ struct DocumentDetectorTests {
         #expect(detected.parts.type == nil)
     }
 
+    @Test(arguments: [
+        ["Table 4", "2 couverts", "Serveur : Inès", "TOTAL TTC 42,00", "TVA 10% 3,82", "Merci et à bientôt"],
+        ["Table 4", "Server: Dana", "2 covers", "Subtotal 38.00", "VAT 20% 7.60", "Thank you for dining with us"],
+        ["Tisch 4", "Es bediente Sie: Jonas", "MwSt 19% 6,71", "Trinkgeld nicht enthalten"],
+        ["Mesa 4", "Comensales: 2", "Le atendió: Lucía", "IVA 10% 3,82", "Propina no incluida"],
+        ["Tavolo 4", "Coperti 2", "Cameriere: Marco", "IVA 10% 3,82", "Servizio incluso"],
+    ])
+    func aRestaurantBillIsAReceiptDespiteItsTaxes(texts: [String]) {
+        let lines = texts.enumerated().map { line($1, y: 0.1 + Double($0) * 0.05) }
+        #expect(detector.detect(lines: lines).details.documentType == .receipt)
+    }
+
     @Test func narrowPagesLeanTowardsReceipts() {
         let lines = [line("PAIN DE CAMPAGNE 3,20", y: 0.1), line("CB SANS CONTACT 3,20", y: 0.2)]
         #expect(detector.detect(lines: lines).details.documentType == .other)

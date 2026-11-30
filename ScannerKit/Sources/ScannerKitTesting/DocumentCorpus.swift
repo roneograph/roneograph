@@ -596,6 +596,46 @@ public enum DocumentCorpus {
         10 30 B DOCUMENTO N. 0123-0045
         15 34 B Grazie e arrivederci
         """),
+        CorpusDocument("receipt-fr3", .receipt, issuer: "Le Bistrot du Lavoir", date: "2026-03-12", number: nil, aspectRatio: 0.58, """
+        20 3 H LE BISTROT DU LAVOIR
+        18 6 S 6 rue du Lavoir 69002 Lyon
+        18 7.5 S SIRET 512 345 678 00019
+        10 11 B Table 12
+        55 11 B 3 couverts
+        10 13 B Serveur : Margaux
+        10 17 B 2 Menu du jour
+        75 17 B 39,00
+        10 19 B 1 Pichet de côtes-du-rhône
+        75 19 B 16,50
+        10 21 B 3 Café
+        75 21 B 7,50
+        10 25 H TOTAL TTC
+        70 25 H 63,00
+        10 28 B TVA 10%
+        70 28 B 5,73
+        10 31 B 12/03/2026 21:14
+        15 35 B Merci de votre visite, à bientôt
+        15 37 S Prix nets, service compris
+        """),
+        CorpusDocument("receipt-it2", .receipt, issuer: "Trattoria del Campanile", date: "2026-03-13", number: nil, aspectRatio: 0.62, """
+        15 3 H TRATTORIA DEL CAMPANILE
+        15 6 S Piazza Maggiore 3 - 40124 Bologna
+        15 7.5 S P.IVA 01234567890
+        10 11 B Tavolo 5
+        55 11 B Coperti 2
+        10 13 B Cameriere: Marco
+        10 17 B Coperto x2
+        75 17 B 5,00
+        10 19 B Tagliatelle al ragù x2
+        75 19 B 24,00
+        10 21 B Acqua naturale
+        75 21 B 3,00
+        10 25 H TOTALE
+        70 25 H 32,00
+        10 28 B Servizio incluso
+        10 31 B 13/03/2026 13:40
+        15 35 B Grazie e arrivederci
+        """),
     ]
 
     static let quotes = [
