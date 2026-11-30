@@ -946,7 +946,7 @@ struct ScanModelTests {
     private func scan(reading texts: [String], in fixture: Fixture) async -> ScanModel {
         let model = fixture.scanModel()
         let lines = textLines(texts)
-        model.readDocument = { _, _, owners in DocumentDetector().detect(lines: lines, owners: owners) }
+        model.readDocument = { _, _, owners, knownIssuers in DocumentDetector().detect(lines: lines, owners: owners, knownIssuers: knownIssuers) }
         model.addPhoto(SyntheticPhoto.jpeg(), liveQuad: nil)
         await model.waitUntilIdle()
         return model
@@ -962,12 +962,25 @@ struct ScanModelTests {
         let lines = textLines(texts)
         let (started, didStart) = AsyncStream<Void>.makeStream()
         let (released, release) = AsyncStream<Void>.makeStream()
-        model.readDocument = { _, _, owners in
+        model.readDocument = { _, _, owners, knownIssuers in
             didStart.yield()
             for await _ in released {}
-            return DocumentDetector().detect(lines: lines, owners: owners)
+            return DocumentDetector().detect(lines: lines, owners: owners, knownIssuers: knownIssuers)
         }
         return (started, { release.finish() })
+    }
+
+    @Test func findsAnIssuerTypedBeforeOnAPageWhoseLayoutTellsAnother() async throws {
+        let fixture = try Fixture()
+        let first = await scan(reading: ["Harbor Point Gallery", "Brindlemoor", "Monthly statement"], in: fixture)
+        try #require(first.scan.details.issuer == "Harbor Point Gallery")
+        var details = first.scan.details
+        details.issuer = "Brindlemoor"
+        first.setDetails(details)
+
+        let second = await scan(reading: ["Quayside Gallery", "Brindlemoor", "Monthly statement"], in: fixture)
+        #expect(second.scan.details.issuer == "Brindlemoor")
+        #expect(second.scan.remembered.isEmpty)
     }
 
     @Test func anOwnerNamedOnThePageWinsOverTheOneRememberedForTheIssuer() async throws {
@@ -1023,7 +1036,7 @@ struct ScanModelTests {
         let employer = try #require(fixture.settings.addOwner("Halcyon Labs"))
         let model = fixture.scanModel()
         model.setOwner(employer.id)
-        model.readDocument = { _, _, owners in
+        model.readDocument = { _, _, owners, _ in
             DocumentDetector().detect(lines: [TextLine(text: "Fernwood Holding", frame: CGRect(x: 0.08, y: 0.1, width: 0.4, height: 0.012))], owners: owners)
         }
         model.addPhoto(SyntheticPhoto.jpeg(), liveQuad: nil)
@@ -1070,9 +1083,9 @@ struct ScanModelTests {
         let fallback = model.scan.title
         let reads = Counter()
         let processor = fixture.processor
-        model.readDocument = { page, scanID, owners in
+        model.readDocument = { page, scanID, owners, knownIssuers in
             guard reads.next() > 1 else { throw CancellationError() }
-            return try await processor.detectDocument(on: page, scanID: scanID, owners: owners)
+            return try await processor.detectDocument(on: page, scanID: scanID, owners: owners, knownIssuers: knownIssuers)
         }
         model.addPhoto(photo, liveQuad: nil)
         await model.waitUntilIdle()
@@ -1099,12 +1112,12 @@ struct ScanModelTests {
         let reads = Counter()
         let gate = fixture.processor.gate
         let lines = textLines(["LUMEN ENERGY SAS", "Invoice", "FERNWOOD SAS"])
-        model.readDocument = { _, _, owners in
+        model.readDocument = { _, _, owners, knownIssuers in
             guard reads.next() > 1 else {
                 gate.isPaused = true
                 throw CancellationError()
             }
-            return DocumentDetector().detect(lines: lines, owners: owners)
+            return DocumentDetector().detect(lines: lines, owners: owners, knownIssuers: knownIssuers)
         }
         model.addPhoto(SyntheticPhoto.jpeg(), liveQuad: nil)
         try await fixture.waitUntilGateHasWaiting(1)
@@ -1144,7 +1157,7 @@ struct ScanModelTests {
     func isReadingAgainWhileTheNextPageIsReadAfterReadingFailed() async throws {
         let fixture = try Fixture()
         let model = fixture.scanModel()
-        model.readDocument = { _, _, _ in throw CancellationError() }
+        model.readDocument = { _, _, _, _ in throw CancellationError() }
         model.addPhoto(SyntheticPhoto.jpeg(), liveQuad: nil)
         await model.waitUntilIdle()
         #expect(model.scan.read == nil)
@@ -1166,7 +1179,7 @@ struct ScanModelTests {
     @Test func aStoredScanNeverReadIsNotBeingRead() async throws {
         let fixture = try Fixture()
         let model = fixture.scanModel()
-        model.readDocument = { _, _, _ in nil }
+        model.readDocument = { _, _, _, _ in nil }
         model.addPhoto(SyntheticPhoto.jpeg(), liveQuad: nil)
         await model.waitUntilIdle()
 
@@ -1180,7 +1193,7 @@ struct ScanModelTests {
         let fixture = try Fixture()
         let model = fixture.scanModel()
         let shownIssuer = model.scan.details.issuer ?? ""
-        model.readDocument = { [lines = textLines(["LUMEN ENERGY SAS", "Invoice"])] _, _, owners in DocumentDetector().detect(lines: lines, owners: owners) }
+        model.readDocument = { [lines = textLines(["LUMEN ENERGY SAS", "Invoice"])] _, _, owners, knownIssuers in DocumentDetector().detect(lines: lines, owners: owners, knownIssuers: knownIssuers) }
         model.addPhoto(SyntheticPhoto.jpeg(), liveQuad: nil)
         await model.waitUntilIdle()
         try #require(model.scan.details.issuer == "Lumen Energy")

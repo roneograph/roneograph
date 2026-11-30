@@ -38,7 +38,7 @@ public final class ScanModel: Identifiable {
     /// Replaced in tests, to hold or count builds.
     @ObservationIgnored var makePDFData: @concurrent @Sendable (Scan) async throws -> Data
     /// Replaced in tests, to fail reading the page.
-    @ObservationIgnored var readDocument: @concurrent @Sendable (ScanPage, UUID, OwnerMatcher) async throws -> DetectedDocument?
+    @ObservationIgnored var readDocument: @concurrent @Sendable (ScanPage, UUID, OwnerMatcher, KnownIssuers) async throws -> DetectedDocument?
     /// Replaced in tests, to fail saving.
     @ObservationIgnored var saveScan: (Scan) throws -> Void
     public private(set) var failure: String?
@@ -70,7 +70,7 @@ public final class ScanModel: Identifiable {
         self.settings = settings
         self.now = now
         makePDFData = { scan in try await processor.pdfData(of: scan) }
-        readDocument = { page, scanID, owners in try await processor.detectDocument(on: page, scanID: scanID, owners: owners) }
+        readDocument = { page, scanID, owners, knownIssuers in try await processor.detectDocument(on: page, scanID: scanID, owners: owners, knownIssuers: knownIssuers) }
         saveScan = { [store = processor.store] in try store.save($0) }
         for page in scan.pending { process(page) }
     }
@@ -225,10 +225,10 @@ public final class ScanModel: Identifiable {
     /// A scan with the default owner gets the owner whose name or address is on the page, or else the one remembered for the issuer.
     /// When the page cannot be read, it is read again after the next page; returns true when it failed while the app was not active, to be read again once it is.
     private func suggestNames(from page: ScanPage) async -> Bool {
-        let readDocument = readDocument, scanID = scan.id, date = scan.created, owners = settings.value.ownerMatcher
+        let readDocument = readDocument, scanID = scan.id, date = scan.created, owners = settings.value.ownerMatcher, knownIssuers = knownIssuers
         let read: DetectedDocument?
         do {
-            read = try await readDocument(page, scanID, owners)
+            read = try await readDocument(page, scanID, owners, knownIssuers)
         } catch {
             return !isDeleted && processor.gate.isPaused
         }
@@ -274,6 +274,13 @@ public final class ScanModel: Identifiable {
         nameLikePaperless()
         applyFileName()
         return false
+    }
+
+    /// The correspondents of the Paperless server of the scan's owner, or of every owner while the page may still tell the owner, and the issuers the user typed or corrected.
+    private var knownIssuers: KnownIssuers {
+        let owners = hasDefaultOwner ? settings.value.owners : [owner]
+        let correspondents = owners.compactMap { paperless($0, .correspondent) }.flatMap(\.objects).map(\.name)
+        return KnownIssuers(correspondents + settings.value.learnedIssuers.compactMap(\.issuer))
     }
 
     // MARK: Pages

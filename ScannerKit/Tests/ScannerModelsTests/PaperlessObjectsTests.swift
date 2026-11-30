@@ -52,6 +52,15 @@ struct PaperlessObjectsTests {
         #expect(app.paperlessObjects(.documentType, of: fixture.settings.value.owner(holding.id)) == nil)
     }
 
+    @Test func findsACorrespondentOnThePage() async throws {
+        let page = ["Harbor Point Gallery", "BRINDLEMOOR", "Monthly statement"]
+        #expect(await scan(reading: page).scan.details.issuer == "Harbor Point Gallery")
+        try connect()
+        answer(correspondents: ["Lumen", "Brindlemoor"])
+        await app.readPaperless()
+        #expect(await scan(reading: page).scan.details.issuer == "Brindlemoor")
+    }
+
     @Test func readsAgainOnlyWhatIsOlderThanAsked() async throws {
         try connect()
         answer(correspondents: ["Lumen"])
