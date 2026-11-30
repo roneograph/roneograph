@@ -193,6 +193,12 @@ struct DocumentDetectorTests {
         #expect(detector.detect(lines: Array(lines.dropFirst()), aspectRatio: 0.36).details.issuer == nil)
     }
 
+    @Test(arguments: ["Tavolo 4", "Table 12", "Mesa 3"])
+    func neverTakesALabelWithItsNumberAsTheIssuer(text: String) {
+        let lines = [line(text, y: 0.12), line("Lorem ipsum", y: 0.5), line("Dolor sit amet", y: 0.52)]
+        #expect(detector.detect(lines: lines, aspectRatio: 0.36).details.issuer == nil)
+    }
+
     @Test func leavesTrademarkSignsOutOfTheIssuer() {
         #expect(detector.detect(lines: [line("Northwind® Suites", y: 0.04, height: 0.03), line("Lorem ipsum", y: 0.5)]).details.issuer == "Northwind Suites")
         #expect(detector.detect(lines: [line("Lumen ™ Énergie©", y: 0.04, height: 0.03), line("Lorem ipsum", y: 0.5)]).details.issuer == "Lumen Énergie")
