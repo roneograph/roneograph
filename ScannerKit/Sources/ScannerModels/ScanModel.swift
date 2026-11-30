@@ -381,7 +381,7 @@ public final class ScanModel: Identifiable {
 
     /// Forgets what was remembered for the issuer, and puts back what was read on the page for this scan; the name follows when it was the remembered one or a suggestion.
     public func forget(_ values: Set<RememberedValue>) {
-        settings.forget(values, keys: scan.issuerKeys.learned(for: scan.details.issuer), label: scan.details.issuer)
+        settings.forget(values, for: scan.issuerKeys)
         let restored = values.intersection(scan.remembered)
         guard !restored.isEmpty else { return }
         if restored.contains(.owner) { scan.owner = ScanOwner(id: settings.value.defaultOwnerID, isDefault: true) }

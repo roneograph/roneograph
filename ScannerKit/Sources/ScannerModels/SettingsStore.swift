@@ -147,14 +147,18 @@ public final class SettingsStore {
         value.learnedIssuers = Array(issuers.prefix(Self.learnedIssuersLimit))
     }
 
-    /// Forgets some of the corrections for an issuer, keeping the others.
-    public func forget(_ values: Set<RememberedValue>, keys: [String], label: String? = nil) {
-        guard learnedIssuer(for: keys, issuer: label) != nil else { return }
-        learn(keys: keys, label: label) { learned in
-            if values.contains(.name) { learned.name = nil }
-            if values.contains(.documentType) { learned.documentType = nil }
-            if values.contains(.issuer) { learned.issuer = nil }
-            if values.contains(.owner) { learned.owner = nil }
+    /// Forgets some of the corrections found for the issuer read on a page, keeping the others and how the issuer is recognized.
+    public func forget(_ values: Set<RememberedValue>, for keys: IssuerKeys) {
+        guard let index = index(for: keys) else { return }
+        var learned = value.learnedIssuers[index]
+        if values.contains(.name) { learned.name = nil }
+        if values.contains(.documentType) { learned.documentType = nil }
+        if values.contains(.issuer) { learned.issuer = nil }
+        if values.contains(.owner) { learned.owner = nil }
+        if learned.isEmpty {
+            value.learnedIssuers.remove(at: index)
+        } else {
+            value.learnedIssuers[index] = learned
         }
     }
 

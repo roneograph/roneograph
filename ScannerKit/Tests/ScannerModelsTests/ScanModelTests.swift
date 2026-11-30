@@ -1089,6 +1089,9 @@ struct ScanModelTests {
         case .forget: second.forget([.documentType])
         }
         #expect(!fixture.settings.value.learnedIssuers.contains { $0.keys.contains("quayside gallery") })
+        if edit == .forget {
+            #expect(fixture.settings.value.learnedIssuers == [LearnedIssuer(keys: ["harbor point gallery"], label: "Brindlemoor", issuer: "Brindlemoor")])
+        }
 
         let third = await scan(reading: ["Quayside Gallery", "Monthly statement"], in: fixture)
         #expect(third.scan.details.issuer == "Quayside Gallery")
