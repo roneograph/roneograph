@@ -271,6 +271,7 @@ public final class ScanModel: Identifiable {
             remembered.insert(.owner)
         }
         scan.remembered = remembered
+        scan.rememberedKeys = learned?.keys ?? []
         nameLikePaperless()
         applyFileName()
         return false
@@ -381,9 +382,9 @@ public final class ScanModel: Identifiable {
 
     /// Forgets what was remembered for the issuer, and puts back what was read on the page for this scan; the name follows when it was the remembered one or a suggestion.
     public func forget(_ values: Set<RememberedValue>) {
-        settings.forget(values, for: scan.issuerKeys)
         let restored = values.intersection(scan.remembered)
         guard !restored.isEmpty else { return }
+        settings.forget(restored, keys: scan.rememberedKeys)
         if restored.contains(.owner) { scan.owner = ScanOwner(id: settings.value.defaultOwnerID, isDefault: true) }
         var details = scan.details
         var parts = scan.suggestedParts

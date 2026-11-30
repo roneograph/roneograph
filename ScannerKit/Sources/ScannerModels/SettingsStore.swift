@@ -119,7 +119,8 @@ public final class SettingsStore {
     /// What the user corrected for the issuer read on a page. A known issuer shown on the page takes what was learned for the name the layout told
     /// only when the user set an issuer for it, as what they corrected for that name otherwise belongs to another issuer.
     public func learnedIssuer(for keys: IssuerKeys) -> LearnedIssuer? {
-        index(for: keys).map { value.learnedIssuers[$0] }
+        if let layoutKey = keys.layoutKey, let learned = value.learnedIssuers.first(where: { $0.issuer != nil && $0.keys.contains(layoutKey) }) { return learned }
+        return learnedIssuer(for: keys.own, issuer: keys.issuer)
     }
 
     private func index(for keys: [String], issuer: String?) -> Int? {
@@ -127,11 +128,6 @@ public final class SettingsStore {
         if let index = value.learnedIssuers.firstIndex(where: { $0.keys.contains(where: keys.contains) }) { return index }
         guard let issuer else { return nil }
         return value.learnedIssuers.firstIndex { $0.issuer.map { PaperlessMatcher.isSameName($0, as: issuer) } ?? false }
-    }
-
-    private func index(for keys: IssuerKeys) -> Int? {
-        if let layoutKey = keys.layoutKey, let index = value.learnedIssuers.firstIndex(where: { $0.issuer != nil && $0.keys.contains(layoutKey) }) { return index }
-        return index(for: keys.own, issuer: keys.issuer)
     }
 
     /// Remembers a correction for the next documents from the same issuer, keeping the other corrections made for it.
@@ -147,9 +143,9 @@ public final class SettingsStore {
         value.learnedIssuers = Array(issuers.prefix(Self.learnedIssuersLimit))
     }
 
-    /// Forgets some of the corrections found for the issuer read on a page, keeping the others and how the issuer is recognized.
-    public func forget(_ values: Set<RememberedValue>, for keys: IssuerKeys) {
-        guard let index = index(for: keys) else { return }
+    /// Forgets some of the corrections for the issuer recognized by one of these keys, keeping the others and its keys.
+    public func forget(_ values: Set<RememberedValue>, keys: [String]) {
+        guard let index = value.learnedIssuers.firstIndex(where: { $0.keys.contains(where: keys.contains) }) else { return }
         update(at: index) { learned in
             if values.contains(.name) { learned.name = nil }
             if values.contains(.documentType) { learned.documentType = nil }

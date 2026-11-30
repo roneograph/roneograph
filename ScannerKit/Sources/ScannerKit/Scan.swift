@@ -151,6 +151,8 @@ public struct Scan: Identifiable, Equatable, Sendable, Codable {
     public var read: ReadDocument?
     /// The values that come from what the user corrected on a past document, until changed.
     public var remembered: Set<RememberedValue> = []
+    /// The keys of what the remembered values were learned for, where forgetting them goes.
+    public var rememberedKeys: [String] = []
     public var pages: [ScanPage] = []
     /// Captured after the pages, in order, and not made into pages yet.
     public var pending: [PendingPage] = []

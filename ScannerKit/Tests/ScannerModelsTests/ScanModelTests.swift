@@ -788,6 +788,7 @@ struct ScanModelTests {
         scan.suggestions = ["Facture Quick Garage"]
         scan.issuerKeys = IssuerKeys(issuer: "Lumen")
         scan.remembered = [.name, .documentType, .issuer]
+        scan.rememberedKeys = ["lumen"]
         return scan
     }
 
@@ -1190,6 +1191,22 @@ struct ScanModelTests {
         #expect(fixture.settings.learnedIssuer(for: ["quayside gallery"])?.issuer == "Quayside Arts")
         let next = await scan(reading: ["Quayside Gallery", "Monthly statement"], in: fixture)
         #expect(next.scan.details.issuer == "Quayside Arts")
+    }
+
+    @Test func forgettingGoesToWhatTheRememberedValuesCameFromAfterTheIssuerWasTyped() async throws {
+        let fixture = try Fixture()
+        try await correctToBrindlemoor(in: fixture)
+        let gallery = await scan(reading: ["Quayside Gallery", "Monthly statement"], in: fixture)
+        gallery.setDetails(DocumentDetails(documentType: .certificate, issuer: gallery.scan.details.issuer, date: gallery.scan.details.date))
+        let mixed = await scan(reading: ["Quayside Gallery", "Brindlemoor", "Monthly statement"], in: fixture)
+        try #require(mixed.scan.remembered == [.documentType])
+
+        mixed.setDetail(\.issuer, to: "Quayside Gallery")
+        try #require(fixture.settings.learnedIssuer(for: ["quayside gallery"])?.issuer == "Quayside Gallery")
+        mixed.forget([.documentType])
+        #expect(mixed.scan.details.documentType != .medical)
+        #expect(fixture.settings.learnedIssuer(for: ["harbor point gallery"]) == LearnedIssuer(keys: ["harbor point gallery"], label: "Brindlemoor", issuer: "Brindlemoor"))
+        #expect(fixture.settings.learnedIssuer(for: ["quayside gallery"])?.documentType == .certificate)
     }
 
     @Test func aKnownIssuerWrittenAnotherWayOnThePageIsNotTakenForAnother() async throws {

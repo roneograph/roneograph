@@ -74,21 +74,19 @@ struct SettingsStoreTests {
         ])
     }
 
-    @Test func forgetsWhatWasFoundForAPageWithoutChangingHowTheIssuerIsRecognized() throws {
+    @Test func forgetsSomeCorrectionsWithoutChangingHowTheIssuerIsRecognized() throws {
         let fixture = try Fixture()
-        fixture.settings.learn(keys: ["lumen-energy.example"]) { $0.issuer = "Lumen Énergie"; $0.documentType = .invoice; $0.owner = fixture.settings.value.defaultOwnerID }
+        fixture.settings.learn(keys: ["lumen-energy.example", "lumen energie"]) { $0.issuer = "Lumen Énergie"; $0.documentType = .invoice; $0.owner = fixture.settings.value.defaultOwnerID }
         fixture.settings.learn(keys: ["northwind"]) { $0.documentType = .insurance }
-        let page = IssuerKeys(issuer: "LUMEN ENERGIE SAS")
-        try #require(fixture.settings.learnedIssuer(for: page)?.documentType == .invoice)
 
-        fixture.settings.forget([.documentType], for: page)
+        fixture.settings.forget([.documentType], keys: ["lumen energie", "lumen energie sas"])
         #expect(fixture.settings.value.learnedIssuers == [
             LearnedIssuer(keys: ["northwind"], documentType: .insurance),
-            LearnedIssuer(keys: ["lumen-energy.example"], issuer: "Lumen Énergie", owner: fixture.settings.value.defaultOwnerID),
+            LearnedIssuer(keys: ["lumen-energy.example", "lumen energie"], issuer: "Lumen Énergie", owner: fixture.settings.value.defaultOwnerID),
         ])
-        fixture.settings.forget([.issuer, .owner], for: page)
+        fixture.settings.forget([.issuer, .owner], keys: ["lumen-energy.example"])
         #expect(fixture.settings.value.learnedIssuers.map(\.keys) == [["northwind"]])
-        fixture.settings.forget([.documentType], for: IssuerKeys(issuer: "Quillfeather"))
+        fixture.settings.forget([.documentType], keys: ["quillfeather"])
         #expect(fixture.settings.value.learnedIssuers.map(\.keys) == [["northwind"]])
     }
 
@@ -148,9 +146,9 @@ struct SettingsStoreTests {
     @Test func forgetsSomeCorrectionsOfAnIssuerAndKeepsTheOthers() throws {
         let fixture = try Fixture()
         fixture.settings.learn(keys: ["lumen"], label: "Lumen") { $0.documentType = .invoice; $0.issuer = "Lumen Energy" }
-        fixture.settings.forget([.issuer], for: IssuerKeys(issuer: "Lumen"))
+        fixture.settings.forget([.issuer], keys: ["lumen"])
         #expect(fixture.settings.learnedIssuer(for: ["lumen"]) == LearnedIssuer(keys: ["lumen"], label: "Lumen", documentType: .invoice))
-        fixture.settings.forget([.documentType], for: IssuerKeys(issuer: "Lumen"))
+        fixture.settings.forget([.documentType], keys: ["lumen"])
         #expect(fixture.settings.learnedIssuer(for: ["lumen"]) == nil)
     }
 
