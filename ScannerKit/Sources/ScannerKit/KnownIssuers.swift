@@ -54,7 +54,7 @@ public struct KnownIssuers: Sendable {
         return top.count == 1 ? top.first?.key.name : detected
     }
 
-    /// The best evidence of each known name on the page, from the lines that may name the issuer: never an owner, a customer or an item of a receipt.
+    /// The best evidence of each known name on the page.
     private func evidence(on page: DocumentDetector.Page) -> [Name: Evidence] {
         var found: [Name: Evidence] = [:]
         for line in page.lines where line.mayNameTheIssuer {

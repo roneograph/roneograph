@@ -73,14 +73,11 @@ public struct DocumentDetector: Sendable {
         var undottedKey: String { key.replacing(".", with: "") }
     }
 
-    /// What a line is on its page, whatever its words.
     enum Role {
         case plain
-        /// The customer stacked under "Bill to" or "Herrn und Frau", or the handler next to "Suivi par :".
         case recipient
-        /// A row with an amount on its right, as an item or the total of a receipt.
         case amountRow
-        /// The specialty and titles stacked under a name such as "Docteur Camille Arnaud".
+        /// The titles stacked under a name such as "Docteur Camille Arnaud".
         case credential
     }
 
@@ -94,9 +91,7 @@ public struct DocumentDetector: Sendable {
         var isOwn: Bool
         var role = Role.plain
 
-        /// Whether the line may tell who issued the document: not an owner's, a recipient's nor a row of amounts.
         var isOnTheIssuerSide: Bool { !isOwn && role != .recipient && role != .amountRow }
-        /// Whether the line may be the name of the issuer: on its side, and not the titles under a person's name.
         var mayNameTheIssuer: Bool { isOnTheIssuerSide && role != .credential }
 
         var words: [Token] { tokens.filter { !$0.key.isEmpty } }
@@ -508,7 +503,7 @@ public struct DocumentDetector: Sendable {
         return [words.first, words.last].contains { $0.map(DocumentVocabulary.headingWords.contains) == true }
     }
 
-    /// Whether the page gives the line as the name of a company, followed by a legal form there or elsewhere: "Page & Fils SARL".
+    /// Followed by a legal form on the page: "Page & Fils SARL".
     private static func isCompanyName(_ line: Line, evidence: IssuerEvidence) -> Bool {
         let name = letters(issuerName(of: line))
         return evidence.legalNames.contains { letters($0.name) == name }
