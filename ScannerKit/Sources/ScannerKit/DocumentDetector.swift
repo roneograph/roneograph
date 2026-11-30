@@ -877,7 +877,7 @@ public struct DocumentDetector: Sendable {
     // Captures are [0-9], not \d: \d also matches digits such as ２ or ٢ that Int() cannot parse.
     private static let isoDate = try! NSRegularExpression(pattern: #"(?<!\d)([0-9]{4})[\-/.]([0-9]{1,2})[\-/.]([0-9]{1,2})(?!\d|[\-/.]\d)"#)
     private static let numericDate = try! NSRegularExpression(pattern: #"(?<![\d.,])([0-9]{1,2})([/.\-])([0-9]{1,2})[/.\-]([0-9]{4}|[0-9]{2})(?!\d|[.,]\d)"#)
-    private static let dayMonthDate = try! NSRegularExpression(pattern: #"(?<!\d)([0-9]{1,2})(?:er|st|nd|rd|th|º|°)?\.?(?:\s+|\s*-\s*)(?:de\s+)?(\p{L}+)\.?,?(?:\s+|\s*-\s*)(?:de\s+|del\s+)?([0-9]{4})(?!\d)"#)
+    private static let dayMonthDate = try! NSRegularExpression(pattern: #"(?<!\d)([0-9]{1,2})(?:er|st|nd|rd|th|º|°)?\.?(?:\s+|-\s*|\s+-(?!\s))(?:de\s+)?(\p{L}+)\.?,?(?:\s+|\s*-\s*)(?:de\s+|del\s+)?([0-9]{4})(?!\d)"#)
     private static let monthDayDate = try! NSRegularExpression(pattern: #"\b(\p{L}+)\.?\s+([0-9]{1,2})(?:st|nd|rd|th)?,?\s+([0-9]{4})(?!\d)"#)
 
     /// Every date written on the folded text, in order: 2026-03-14, 14/03/2026, 14.03.26 (always day first), 14 mars 2026, 14-MAR-2026, March 14, 2026, 14 de marzo de 2026.

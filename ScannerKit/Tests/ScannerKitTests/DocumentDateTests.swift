@@ -70,6 +70,11 @@ struct DocumentDateTests {
         #expect(dates(texts, top: 0.4) == ["2026-07-08", "2026-07-08"])
     }
 
+    @Test(arguments: ["Bulletin n° 3 - mars 2026", "Semaine 12 - mars 2026"])
+    func neverReadsANumberBeforeAMonthAsTheDay(text: String) {
+        #expect(dates([text]) == [nil, nil])
+    }
+
     /// The date read from the lines stacked from `top`, then from the same lines in reverse order.
     private func dates(_ texts: [String], top: Double = 0.1) -> [String?] {
         [texts, texts.reversed()].map { texts in
