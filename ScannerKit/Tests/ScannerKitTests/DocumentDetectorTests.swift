@@ -136,6 +136,18 @@ struct DocumentDetectorTests {
         #expect(detector.detect(lines: lines).details.documentType == .receipt)
     }
 
+    @Test(arguments: [
+        ["Folio No. 5521", "Room No. 214", "Arrival date 03/09/2026", "Departure date 03/11/2026", "Room charge 149.00", "City tax 6.00"],
+        ["Chambre n° 214", "Date d'arrivée : 09/03/2026", "Date de départ : 11/03/2026", "Nuitées : 2", "Taxe de séjour 3,30"],
+        ["Zimmer Nr. 214", "Anreise 09.03.2026", "Abreise 11.03.2026", "2 Übernachtungen", "Kurtaxe 4,00"],
+        ["Habitación n.º 214", "Fecha de llegada: 09/03/2026", "Fecha de salida: 11/03/2026", "Alojamiento 2 noches", "Tasa turística 4,40"],
+        ["Camera n. 214", "Data di arrivo: 09/03/2026", "Data di partenza: 11/03/2026", "2 pernottamenti", "Tassa di soggiorno 6,00"],
+    ])
+    func aHotelBillIsAnInvoice(texts: [String]) {
+        let lines = texts.enumerated().map { line($1, y: 0.1 + Double($0) * 0.05) }
+        #expect(detector.detect(lines: lines).details.documentType == .invoice)
+    }
+
     @Test func narrowPagesLeanTowardsReceipts() {
         let lines = [line("PAIN DE CAMPAGNE 3,20", y: 0.1), line("CB SANS CONTACT 3,20", y: 0.2)]
         #expect(detector.detect(lines: lines).details.documentType == .other)

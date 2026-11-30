@@ -34,10 +34,17 @@ enum DocumentVocabulary {
                 "base imponible", "iva", "total a pagar", "vencimiento", "forma de pago", "periodo de facturación", "data fattura", "numero fattura",
                 "imponibile", "totale da pagare", "scadenza", "periodo di fatturazione", "quote part", "quote-part", "quotes-parts", "quote-parts",
                 "quotes parts", "tantièmes", "copropriété", "provisions sur charges", "charges de copropriété", "syndic", "hausgeld", "wohngeld",
+                "folio", "room n°", "room rent", "room charge", "room tax", "lodging tax", "occupancy tax", "city tax", "tourist tax", "arrival date",
+                "departure date", "checked in", "checked out", "check-in", "check-out", "taxe de séjour", "nuitée", "nuitées", "chambre n°",
+                "n° de chambre", "date d'arrivée", "date de départ", "hébergement", "zimmer n°", "zimmernummer", "anreise", "abreise", "übernachtung",
+                "übernachtungen", "kurtaxe", "beherbergung", "beherbergungssteuer", "fecha de llegada", "fecha de salida", "n° de habitación",
+                "habitación n°", "tasa turística", "alojamiento", "camera n°", "n° camera", "data di arrivo", "data di partenza", "pernottamento",
+                "pernottamenti", "tassa di soggiorno",
             ],
             numberLabels: [
                 "invoice n°", "invoice number", "n° de facture", "numéro de facture", "facture n°", "rechnungsnummer", "rechnungs-nr", "rechnung n°",
                 "n° factura", "n° de factura", "número de factura", "factura n°", "numero fattura", "fattura n°", "n° fattura", "fattura numero",
+                "folio", "folio n°",
             ]
         ),
         Entry(

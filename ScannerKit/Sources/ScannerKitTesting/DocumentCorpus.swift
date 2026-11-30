@@ -484,6 +484,41 @@ public enum DocumentCorpus {
         80 50 B 31,46 €
         8 55 B Scadenza: 30/03/2026
         """),
+        CorpusDocument("invoice-en2", .invoice, issuer: "Harborview Inn", date: "2026-03-11", number: "48213", monthFirst: true, aspectRatio: 0.77, """
+        8 4 T Harborview Inn
+        8 8 S 220 Pier Road, Port Ellery, ME 04011 · (207) 555-0187
+        8 16 B Jordan Ellery
+        8 18 B 14 Willow Crescent
+        8 20 B Bramford BR4 7QT
+        60 14 B Date 03/11/2026
+        60 16 B Folio No. 48213
+        60 18 B Room 214
+        60 20 B Arrival 03/09/2026
+        60 22 B Departure 03/11/2026
+        60 24 B Guests 2
+        8 30 B Date
+        25 30 B Description
+        75 30 B Amount
+        8 33 B 03/09
+        25 33 B Room Rent
+        75 33 B 149.00
+        8 35 B 03/09
+        25 35 B Occupancy Tax
+        75 35 B 13.41
+        8 37 B 03/10
+        25 37 B Room Rent
+        75 37 B 149.00
+        8 39 B 03/10
+        25 39 B Occupancy Tax
+        75 39 B 13.41
+        8 41 B 03/11
+        25 41 B Visa payment
+        75 41 B -324.82
+        60 46 B Balance
+        75 46 B 0.00
+        8 52 B Checked out 03/11/2026 10:42
+        8 56 B Thank you for staying with us.
+        """),
     ]
 
     static let receipts = [
