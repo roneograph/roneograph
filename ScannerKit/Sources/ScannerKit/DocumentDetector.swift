@@ -697,17 +697,26 @@ public struct DocumentDetector: Sendable {
     private static let linkingWords: Set<String> = ["&", "a", "et", "und", "and", "e", "y"]
 
     /// Whether a name only tells what kind of sender it is or which country it is in, as "Assurances", "France" or "Avocats à la Cour", and not who:
-    /// a country counts as a name after "de" or "of", as in "Banque de France".
+    /// a country counts as a name after "de" or "of", as in "Banque de France", and such words set side by side without "et" or "à" make a name, as "Compagnie Générale".
     static func isGeneric(_ name: String) -> Bool {
         var previous = ""
+        var generic = 0
+        var isPhrase = false
         for word in name.split(whereSeparator: \.isWhitespace) {
             let key = folded(word)
             defer { previous = key }
-            if key.isEmpty || smallWords.contains(key) || linkingWords.contains(key) || DocumentVocabulary.genericNameWords.contains(key) { continue }
-            if DocumentVocabulary.countries.contains(key) && !particles.contains(previous) && previous != "of" { continue }
+            if word == "&" || smallWords.contains(key) || linkingWords.contains(key) {
+                isPhrase = isPhrase || generic > 0
+                continue
+            }
+            if key.isEmpty { continue }
+            if DocumentVocabulary.genericNameWords.contains(key) || DocumentVocabulary.countries.contains(key) && !particles.contains(previous) && previous != "of" {
+                generic += 1
+                continue
+            }
             return false
         }
-        return true
+        return generic <= 1 || isPhrase
     }
 
     /// Whether the line comes right after a label such as "Producer" or "Émis par", under it or on its right.

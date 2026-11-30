@@ -416,7 +416,7 @@ struct DocumentDetectorTests {
         #expect(detector.detect(lines: [line("Clinique Notre Dame", y: 0.05, height: 0.025), line("Lorem ipsum", y: 0.5)]).details.issuer == "Clinique Notre Dame")
     }
 
-    @Test(arguments: ["FRANCE", "Assurances", "Avocats à la Cour", "Banque et Assurances"])
+    @Test(arguments: ["FRANCE", "Assurances", "Avocats à la Cour", "Banque et Assurances", "Banque & Assurances"])
     func neverTakesAGenericWordOrACountryAloneAsTheIssuer(text: String) {
         let lines = [line(text, y: 0.05, height: 0.025), line("Corvane Analytics", y: 0.1), line("Lorem ipsum", y: 0.5)]
         #expect(detector.detect(lines: lines).details.issuer == "Corvane Analytics")
@@ -426,6 +426,19 @@ struct DocumentDetectorTests {
     func takesAGenericWordWithAName(text: String) {
         let lines = [line(text, y: 0.05, height: 0.025), line("Corvane Analytics", y: 0.1), line("Lorem ipsum", y: 0.5)]
         #expect(detector.detect(lines: lines).details.issuer == text)
+    }
+
+    @Test(arguments: ["Compagnie Générale", "Hôtel Europa", "La Banque Suisse"])
+    func takesGenericWordsSetSideBySideAsAName(text: String) {
+        let lines = [line(text, y: 0.05, height: 0.025), line("Corvane Analytics", y: 0.1), line("Lorem ipsum", y: 0.5)]
+        #expect(detector.detect(lines: lines).details.issuer == text)
+    }
+
+    @Test func prefersANameOfGenericWordsOverTheBranchUnderIt() {
+        let lines = [line("COMPAGNIE GÉNÉRALE", y: 0.04, height: 0.025), line("Agence Lyon Bellecour", y: 0.07), line("Lorem ipsum", y: 0.5)]
+        #expect(detector.detect(lines: lines).details.issuer == "Compagnie Générale")
+        let footer = [line("Lorem ipsum", y: 0.5), line("Compagnie Générale SA au capital de 10 000 € · SIRET 123 456 789 00012", y: 0.94, height: 0.008)]
+        #expect(detector.detect(lines: footer).details.issuer == "Compagnie Générale")
     }
 
     @Test func neverFallsBackOnAGenericLegalName() {
