@@ -453,7 +453,7 @@ public struct DocumentDetector: Sendable {
             guard inHeader, line.confidence > 0.5 || (line.confidence >= 0.5 && isConfirmed(line, by: evidence)), (3...60).contains(text.count), line.words.count <= 8, Double(letters) >= Double(text.count) * 0.6, digits <= 2,
                   !(text.first?.isNumber ?? false), !text.contains("@"), !text.contains(":"), !text.lowercased().contains("www."), IssuerEvidence.domains(in: text).isEmpty,
                   !line.words.isEmpty else { return false }
-            if startsLikeRecipientOrGreeting(line) || startsWithConnector(line) { return false }
+            if startsLikeRecipientOrGreeting(line) || startsWithConnector(line) || addressesTheReader(line) { return false }
             if isAddress(line) && !page.isLarge(line) || issuerName(of: line).isEmpty { return false }
             return !indices.contains { index in
                 clues[index].contains { match in
@@ -468,6 +468,14 @@ public struct DocumentDetector: Sendable {
     }
 
     private static let emblems = Set(DocumentVocabulary.emblems.map(letters))
+
+    /// "Your account summary", "Pour nous contacter", but not "Clinique Notre Dame".
+    private static func addressesTheReader(_ line: Line) -> Bool {
+        let words = line.words.map(\.key)
+        return words.indices.contains { index in
+            DocumentVocabulary.pronouns.contains(words[index]) && !(index + 1 < words.count && ["dame", "lady"].contains(words[index + 1]))
+        }
+    }
 
     /// "Mme Camille Arnaud", "À l'attention de Camille Arnaud", "Bonjour Camille,", "Merci de votre visite".
     private static func startsLikeRecipientOrGreeting(_ line: Line) -> Bool {

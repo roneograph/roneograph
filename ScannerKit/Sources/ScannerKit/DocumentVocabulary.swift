@@ -334,6 +334,13 @@ enum DocumentVocabulary {
         "gracias",
     ]
 
+    /// Words that address the reader or speak for the sender, found in headings and sentences but not in names: "Your account", "Pour nous contacter".
+    static let pronouns: Set<String> = [
+        "you", "your", "yours", "we", "our", "us", "vous", "votre", "vos", "nous", "notre", "nos", "sie", "ihr", "ihre", "ihren", "ihrem", "ihrer",
+        "wir", "unser", "unsere", "unseren", "unserem", "unserer", "usted", "ustedes", "nosotros", "nuestro", "nuestra", "nuestros", "nuestras",
+        "vuestro", "vuestra", "voi", "noi", "vostro", "vostra", "vostri", "vostre", "nostro", "nostra", "nostri", "nostre",
+    ]
+
     /// The first words of a professional who issues documents in their own name.
     static let professionalTitles: Set<String> = ["dr", "dra", "docteur", "doctor", "dott", "dottssa", "prof", "me", "maitre"]
 
