@@ -383,6 +383,23 @@ struct DocumentDetectorTests {
         #expect(detector.detect(lines: [line("Clinique Notre Dame", y: 0.05, height: 0.025), line("Lorem ipsum", y: 0.5)]).details.issuer == "Clinique Notre Dame")
     }
 
+    @Test(arguments: ["FRANCE", "Assurances", "Avocats à la Cour", "Banque et Assurances"])
+    func neverTakesAGenericWordOrACountryAloneAsTheIssuer(text: String) {
+        let lines = [line(text, y: 0.05, height: 0.025), line("Corvane Analytics", y: 0.1), line("Lorem ipsum", y: 0.5)]
+        #expect(detector.detect(lines: lines).details.issuer == "Corvane Analytics")
+    }
+
+    @Test(arguments: ["Banque de France", "Assurances Verdier", "Brasserie Lumen"])
+    func takesAGenericWordWithAName(text: String) {
+        let lines = [line(text, y: 0.05, height: 0.025), line("Corvane Analytics", y: 0.1), line("Lorem ipsum", y: 0.5)]
+        #expect(detector.detect(lines: lines).details.issuer == text)
+    }
+
+    @Test func neverFallsBackOnAGenericLegalName() {
+        let lines = [line("Lorem ipsum", y: 0.5), line("Société SA au capital de 10 000 € · SIRET 123 456 789 00012", y: 0.94, height: 0.008)]
+        #expect(detector.detect(lines: lines).details.issuer == nil)
+    }
+
     @Test func neverTakesALineWithoutANameAsTheIssuer() {
         let lines = [line("(Bitte bei Rückfragen angeben)", y: 0.04, height: 0.03), line("Lorem ipsum", y: 0.5)]
         let detected = detector.detect(lines: lines)

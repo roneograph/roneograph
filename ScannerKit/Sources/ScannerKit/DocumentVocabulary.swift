@@ -341,6 +341,22 @@ enum DocumentVocabulary {
         "vuestro", "vuestra", "voi", "noi", "vostro", "vostra", "vostri", "vostre", "nostro", "nostra", "nostri", "nostre",
     ]
 
+    /// Words that tell what kind of sender a name is, folded: alone, or with a place, they name nobody, as "Assurances" or "Avocats à la Cour".
+    static let genericNameWords: Set<String> = [
+        "assurance", "assurances", "insurance", "versicherung", "versicherungen", "seguro", "seguros", "assicurazione", "assicurazioni",
+        "prevoyance", "mutuelle", "banque", "bank", "banca", "banco", "societe", "society", "company", "compagnie", "gesellschaft", "sociedad",
+        "societa", "restaurant", "ristorante", "restaurante", "brasserie", "cafe", "bar", "hotel", "avocat", "avocats", "lawyers", "attorneys",
+        "rechtsanwalt", "rechtsanwalte", "abogados", "avvocati", "cour", "court", "direction", "generale", "general", "service", "services",
+        "groupe", "group", "gruppe", "grupo", "gruppo", "agence", "agency", "entreprise", "entreprises",
+    ]
+
+    /// Countries and regions as printed in addresses, folded.
+    static let countries: Set<String> = [
+        "france", "deutschland", "germany", "allemagne", "italia", "italy", "italie", "espana", "spain", "espagne", "belgique", "belgie", "belgium",
+        "suisse", "schweiz", "svizzera", "switzerland", "osterreich", "austria", "autriche", "luxembourg", "nederland", "netherlands", "portugal",
+        "monaco", "europe", "europa", "uk", "usa", "canada", "quebec", "ireland", "irlande",
+    ]
+
     /// The first words of a professional who issues documents in their own name.
     static let professionalTitles: Set<String> = ["dr", "dra", "docteur", "doctor", "dott", "dottssa", "prof", "me", "maitre"]
 

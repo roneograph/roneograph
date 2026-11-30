@@ -454,7 +454,8 @@ public struct DocumentDetector: Sendable {
                   !(text.first?.isNumber ?? false), !text.contains("@"), !text.contains(":"), !text.lowercased().contains("www."), IssuerEvidence.domains(in: text).isEmpty,
                   !line.words.isEmpty else { return false }
             if startsLikeRecipientOrGreeting(line) || startsWithConnector(line) || addressesTheReader(line) { return false }
-            if isAddress(line) && !page.isLarge(line) || issuerName(of: line).isEmpty { return false }
+            let name = issuerName(of: line)
+            if isAddress(line) && !page.isLarge(line) || name.isEmpty || isGeneric(name) { return false }
             return !indices.contains { index in
                 clues[index].contains { match in
                     switch match.tag.evidence {
@@ -610,10 +611,26 @@ public struct DocumentDetector: Sendable {
             }
         }
         let legalName = evidence.legalNames.first { name in
-            name.isInHeaderOrFooter || name.hasIdentifier || evidence.domains.contains { domain($0.domain, matches: name.name) }
+            !isGeneric(name.name) && (name.isInHeaderOrFooter || name.hasIdentifier || evidence.domains.contains { domain($0.domain, matches: name.name) })
         }
         guard let best = scored.max(by: { $0.score < $1.score }), best.isLikely || legalName == nil else { return legalName?.name }
         return issuerName(of: best.line)
+    }
+
+    private static let linkingWords: Set<String> = ["&", "a", "et", "und", "and", "e", "y"]
+
+    /// Whether a name only tells what kind of sender it is or which country it is in, as "Assurances", "France" or "Avocats à la Cour", and not who:
+    /// a country counts as a name after "de" or "of", as in "Banque de France".
+    static func isGeneric(_ name: String) -> Bool {
+        var previous = ""
+        for word in name.split(whereSeparator: \.isWhitespace) {
+            let key = folded(word)
+            defer { previous = key }
+            if key.isEmpty || smallWords.contains(key) || linkingWords.contains(key) || DocumentVocabulary.genericNameWords.contains(key) { continue }
+            if DocumentVocabulary.countries.contains(key) && !particles.contains(previous) && previous != "of" { continue }
+            return false
+        }
+        return true
     }
 
     /// The name on a line, without the legal form or what follows a separator, and at most five words not ending with "de" or "of".
