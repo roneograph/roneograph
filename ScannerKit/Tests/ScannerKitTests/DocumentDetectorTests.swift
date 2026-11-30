@@ -912,11 +912,23 @@ struct DocumentDetectorTests {
         let lines = [
             line("MAISON PERLIER", y: 0.03, height: 0.018),
             line("Brindlemoor", y: 0.12),
+            TextLine(text: "2", frame: CGRect(x: 0.63, y: 0.12, width: 0.03, height: 0.011)),
             TextLine(text: "4,10", frame: CGRect(x: 0.75, y: 0.12, width: 0.1, height: 0.011)),
             line("TOTAL", y: 0.21, height: 0.018),
             TextLine(text: "4,10 €", frame: CGRect(x: 0.7, y: 0.21, width: 0.15, height: 0.018)),
         ]
         #expect(detector.detect(lines: lines, aspectRatio: 0.36, knownIssuers: KnownIssuers(["Brindlemoor"])).details.issuer == "Maison Perlier")
+    }
+
+    @Test func takesAKnownNameOnTheRowOfAnAmountInAnotherColumn() {
+        let lines = [
+            line("Harbor Point Plaza", y: 0.03, height: 0.02),
+            TextLine(text: "Brindlemoor Labs", frame: CGRect(x: 0.06, y: 0.19, width: 0.12, height: 0.016)),
+            TextLine(text: "Amount due", frame: CGRect(x: 0.65, y: 0.196, width: 0.08, height: 0.013)),
+            TextLine(text: "120.00 €", frame: CGRect(x: 0.81, y: 0.198, width: 0.09, height: 0.012)),
+            line("Lorem ipsum dolor sit amet", y: 0.5),
+        ]
+        #expect(detector.detect(lines: lines, knownIssuers: KnownIssuers(["Brindlemoor Labs"])).details.issuer == "Brindlemoor Labs")
     }
 
     @Test func neverTakesAnOwnerAsAKnownIssuer() {

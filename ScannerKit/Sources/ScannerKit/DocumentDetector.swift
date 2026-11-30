@@ -537,15 +537,19 @@ public struct DocumentDetector: Sendable {
         return !page.isLarge(line) || line.text.hasSuffix(",")
     }
 
-    /// The lines with an amount printed on their right, as the rows of a receipt or a table: "TOTAL", "Card", "Pain aux noix"; never the issuer.
+    /// The lines labeling an amount, as the rows of a receipt or a table: "TOTAL", "Card", "Pain aux noix"; never the issuer.
+    /// Only the nearest words on the left of an amount label it, past columns of numbers such as quantities: a name in another column does not.
     private static func amountLabels(of page: Page) -> Set<Int> {
-        let amounts = page.lines.filter { isAmount($0.text) }
-        return Set(page.lines.indices.filter { index in
-            let line = page.lines[index]
-            return amounts.contains { amount in
-                amount.frame.minX >= line.frame.maxX - 0.01 && abs(amount.frame.midY - line.frame.midY) < max(amount.frame.height, line.frame.height) / 2
-            }
-        })
+        var labels = Set<Int>()
+        for amount in page.lines where isAmount(amount.text) {
+            let label = page.lines.indices.filter { index in
+                let line = page.lines[index]
+                return line.text.contains(where: \.isLetter) && amount.frame.minX >= line.frame.maxX - 0.01
+                    && abs(amount.frame.midY - line.frame.midY) < max(amount.frame.height, line.frame.height) / 2
+            }.max { page.lines[$0].frame.maxX < page.lines[$1].frame.maxX }
+            if let label { labels.insert(label) }
+        }
+        return labels
     }
 
     private static func isAmount(_ text: String) -> Bool {
