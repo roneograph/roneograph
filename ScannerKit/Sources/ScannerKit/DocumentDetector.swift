@@ -755,15 +755,34 @@ public struct DocumentDetector: Sendable {
 
     // MARK: Date
 
+    /// What tells a date is the date of the document, weakest first; the first of equally told dates wins.
+    enum DateEvidence: Int, Comparable {
+        /// Low on the page, or far into a long line, as in a sentence.
+        case body
+        case periodEnd
+        /// Alone at the top of the page.
+        case header
+        /// After a weekday, or after a word such as "date" or "le" ending a longer label.
+        case dateWord
+        /// After "Date", "Le" or a place: "Lyon, le".
+        case dateLabel
+        /// After a label naming the date of issue: "Date de facture", "Invoice date".
+        case issueLabel
+
+        static func < (lhs: Self, rhs: Self) -> Bool {
+            lhs.rawValue < rhs.rawValue
+        }
+    }
+
     struct FoundDate {
         var date: Date
-        var score: Int
+        var evidence: DateEvidence
     }
 
     func date(in page: Page) -> Date? {
         var best: FoundDate?
         for line in page.lines where !line.isOwn {
-            for found in dates(on: line, page: page) where found.score > best?.score ?? 0 {
+            for found in dates(on: line, page: page) where best.map({ found.evidence > $0.evidence }) ?? true {
                 best = found
             }
         }
@@ -801,21 +820,21 @@ public struct DocumentDetector: Sendable {
                 label = Self.trimmed(Substring(words.joined(separator: " ")))
             }
             let isInSentence = text.distance(from: text.startIndex, to: match.range.lowerBound) > 40
-            let score: Int
+            let evidence: DateEvidence
             if isInSentence {
-                score = 30
+                evidence = .body
             } else if Self.contains(Self.issueDateLabels, in: label) {
-                score = 100
+                evidence = .issueLabel
             } else if label == "le" || DocumentVocabulary.dateNouns.contains(label) || Self.placeAndDate.firstMatch(in: label, range: NSRange(label.startIndex..., in: label)) != nil {
-                score = 90
+                evidence = .dateLabel
             } else if followsWeekday || words.last.map(DocumentVocabulary.dateLabels.contains) == true {
-                score = 80
+                evidence = .dateWord
             } else if isPeriodEnd {
-                score = 50
+                evidence = .periodEnd
             } else {
-                score = line.frame.minY < 0.3 ? 60 : 30
+                evidence = line.frame.minY < 0.3 ? .header : .body
             }
-            return FoundDate(date: match.date, score: score)
+            return FoundDate(date: match.date, evidence: evidence)
         }
     }
 
