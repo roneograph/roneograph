@@ -75,6 +75,17 @@ public struct DocumentDetector: Sendable {
         var undottedKey: String { key.replacing(".", with: "") }
     }
 
+    /// What a line is on its page, whatever its words.
+    enum Role {
+        case plain
+        /// The customer stacked under "Bill to" or "Herrn und Frau", or the handler next to "Suivi par :".
+        case recipient
+        /// A row with an amount on its right, as an item or the total of a receipt.
+        case amountRow
+        /// The specialty and titles stacked under a name such as "Docteur Camille Arnaud".
+        case credential
+    }
+
     struct Line {
         var text: String
         var frame: CGRect
@@ -83,6 +94,12 @@ public struct DocumentDetector: Sendable {
         /// Folded text, for dates.
         var folded: String
         var isOwn: Bool
+        var role = Role.plain
+
+        /// Whether the line may tell who issued the document: not an owner's, a recipient's nor a row of amounts.
+        var isOnTheIssuerSide: Bool { !isOwn && role != .recipient && role != .amountRow }
+        /// Whether the line may be the name of the issuer: on its side, and not the titles under a person's name.
+        var mayNameTheIssuer: Bool { isOnTheIssuerSide && role != .credential }
 
         var words: [Token] { tokens.filter { !$0.key.isEmpty } }
         var firstWordIndex: Int { tokens.firstIndex { !$0.key.isEmpty } ?? 0 }
@@ -106,7 +123,8 @@ public struct DocumentDetector: Sendable {
             confidence: lines.map(\.confidence).min() ?? 0,
             tokens: isHyphenated ? texts.joined(separator: " ").split(whereSeparator: \.isWhitespace).map(Token.init) : lines.flatMap(\.tokens),
             folded: lines.map(\.folded).joined(separator: " "),
-            isOwn: lines.contains(where: \.isOwn)
+            isOwn: lines.contains(where: \.isOwn),
+            role: lines.first { $0.role != .plain }?.role ?? .plain
         )
     }
 
@@ -129,6 +147,14 @@ public struct DocumentDetector: Sendable {
             }
             let heights = lines.map(\.frame.height).sorted()
             bodyHeight = heights.isEmpty ? 0.01 : heights[heights.count / 2]
+            let roles: [(Role, Set<Int>)] = [
+                (.credential, DocumentDetector.credentialLines(of: self)),
+                (.amountRow, DocumentDetector.amountLabels(of: self)),
+                (.recipient, DocumentDetector.recipientLines(of: self)),
+            ]
+            for (role, indices) in roles {
+                for index in indices { self.lines[index].role = role }
+            }
         }
 
         /// "N°:FA-1" becomes "N° : FA-1", so labels and values stay apart; times such as 18:42 are kept.
@@ -447,11 +473,8 @@ public struct DocumentDetector: Sendable {
     /// An uncertain reading, as of a logo, counts only when a web domain or a legal name on the page confirms it.
     /// A known issuer such as "Finances publiques" counts anywhere in the header; a state emblem such as "République française" never does.
     static func issuerCandidates(in page: Page, clues: [[(range: Range<Int>, tag: Clue)]], evidence: IssuerEvidence) -> [Line] {
-        let credentials = credentialLines(of: page)
-        let rows = amountLabels(of: page)
-        let recipients = recipientLines(of: page)
-        return joiningContinuations(of: page).filter { indices, line in
-            if line.isOwn || [credentials, rows, recipients].contains(where: { !$0.isDisjoint(with: indices) }) { return false }
+        joiningContinuations(of: page).filter { indices, line in
+            if !line.mayNameTheIssuer { return false }
             let text = line.text.trimmingCharacters(in: .whitespaces)
             let letters = text.filter(\.isLetter).count
             let digits = text.filter(\.isNumber).count

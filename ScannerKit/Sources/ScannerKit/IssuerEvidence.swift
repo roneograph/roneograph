@@ -21,7 +21,7 @@ struct IssuerEvidence {
     var legalNames: [LegalName] = []
 
     init(page: DocumentDetector.Page) {
-        for line in page.lines where !line.isOwn {
+        for line in page.lines where line.isOnTheIssuerSide {
             let isInHeaderOrFooter = line.frame.minY < 0.3 || line.frame.minY > 0.8
             for domain in Self.domains(in: line.text) where !domains.contains(where: { $0.domain == domain }) {
                 domains.append(Domain(domain: domain, isInHeaderOrFooter: isInHeaderOrFooter))
@@ -135,7 +135,7 @@ struct IssuerEvidence {
 extension DocumentDetector {
     /// Folded letters of the organizations NaturalLanguage names on the page.
     static func organizations(in page: Page) -> [String] {
-        let text = page.lines.filter { !$0.isOwn }.map(\.text).joined(separator: "\n")
+        let text = page.lines.filter(\.isOnTheIssuerSide).map(\.text).joined(separator: "\n")
         guard !text.isEmpty else { return [] }
         let tagger = NLTagger(tagSchemes: [.nameType])
         tagger.string = text

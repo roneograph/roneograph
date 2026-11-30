@@ -444,6 +444,20 @@ struct DocumentDetectorTests {
         #expect(detector.detect(lines: lines).details.issuer == nil)
     }
 
+    @Test func neverTakesTheLegalNameOrTheIdentifiersOfTheCustomerAsTheIssuer() {
+        let lines = [
+            line("Invoice", y: 0.1, height: 0.016),
+            line("Bill to", y: 0.16, height: 0.013),
+            line("Brindlemoor Labs LLC", y: 0.175, height: 0.013),
+            line("VAT Reg No. GB 987 6543 21", y: 0.19, height: 0.013),
+            line("Lorem ipsum", y: 0.5),
+            line("Quayside Gallery Ltd · Company No. 01234567", y: 0.94, height: 0.008),
+        ]
+        let detected = detector.detect(lines: lines)
+        #expect(detected.details.issuer == "Quayside Gallery")
+        #expect(detected.issuerEvidence == ["CRN01234567"])
+    }
+
     @Test func neverTakesALineWithoutANameAsTheIssuer() {
         let lines = [line("(Bitte bei Rückfragen angeben)", y: 0.04, height: 0.03), line("Lorem ipsum", y: 0.5)]
         let detected = detector.detect(lines: lines)
@@ -781,6 +795,28 @@ struct DocumentDetectorTests {
     @Test func keepsTheDetectedIssuerWhenKnownNamesAreShownAlike() {
         let lines = statement(with: [line("QUILLFEATHER", y: 0.08), line("BRINDLEMOOR", y: 0.11)])
         #expect(detector.detect(lines: lines, knownIssuers: KnownIssuers(["Brindlemoor", "Quillfeather"])).details.issuer == "Harbor Point Plaza")
+    }
+
+    @Test func neverTakesAKnownCustomerAsTheIssuer() {
+        let lines = [
+            line("Quayside Gallery", y: 0.04, height: 0.02),
+            line("Invoice", y: 0.1, height: 0.016),
+            line("Bill to", y: 0.16, height: 0.013),
+            line("Brindlemoor Labs", y: 0.175, height: 0.013),
+            line("Lorem ipsum", y: 0.5),
+        ]
+        #expect(detector.detect(lines: lines, knownIssuers: KnownIssuers(["Brindlemoor Labs"])).details.issuer == "Quayside Gallery")
+    }
+
+    @Test func neverTakesAKnownNameSoldOnAReceiptAsTheIssuer() {
+        let lines = [
+            line("MAISON PERLIER", y: 0.03, height: 0.018),
+            line("Brindlemoor", y: 0.12),
+            TextLine(text: "4,10", frame: CGRect(x: 0.75, y: 0.12, width: 0.1, height: 0.011)),
+            line("TOTAL", y: 0.21, height: 0.018),
+            TextLine(text: "4,10 €", frame: CGRect(x: 0.7, y: 0.21, width: 0.15, height: 0.018)),
+        ]
+        #expect(detector.detect(lines: lines, aspectRatio: 0.36, knownIssuers: KnownIssuers(["Brindlemoor"])).details.issuer == "Maison Perlier")
     }
 
     @Test func neverTakesAnOwnerAsAKnownIssuer() {
