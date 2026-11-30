@@ -543,12 +543,16 @@ public struct DocumentDetector: Sendable {
         for amount in page.lines where isAmount(amount.text) {
             let label = page.lines.indices.filter { index in
                 let line = page.lines[index]
-                return line.text.contains(where: \.isLetter) && amount.frame.minX >= line.frame.maxX - 0.01
+                return line.text.contains(where: \.isLetter) && !isQuantity(line.text) && amount.frame.minX >= line.frame.maxX - 0.01
                     && abs(amount.frame.midY - line.frame.midY) < max(amount.frame.height, line.frame.height) / 2
             }.max { page.lines[$0].frame.maxX < page.lines[$1].frame.maxX }
             if let label { labels.insert(label) }
         }
         return labels
+    }
+
+    private static func isQuantity(_ text: String) -> Bool {
+        text.trimmingCharacters(in: .whitespaces).wholeMatch(of: /\d+(?:[.,]\d+)?(?:\s*[x×*]\s*\d+(?:[.,]\d+)?)?(?:\s+\p{L}+)?/) != nil
     }
 
     private static func isAmount(_ text: String) -> Bool {

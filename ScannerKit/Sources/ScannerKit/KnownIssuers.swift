@@ -57,7 +57,7 @@ public struct KnownIssuers: Sendable {
     /// The best evidence of each known name on the page.
     private func evidence(on page: DocumentDetector.Page) -> [Name: Evidence] {
         var found: [Name: Evidence] = [:]
-        for line in page.lines where line.mayNameTheIssuer {
+        for line in page.lines where line.isOnTheIssuerSide {
             let words = OwnerMatcher.words(line.text)
             for start in words.indices {
                 var letters = ""

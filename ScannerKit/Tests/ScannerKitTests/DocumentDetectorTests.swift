@@ -933,16 +933,19 @@ struct DocumentDetectorTests {
         #expect(detector.detect(lines: lines, knownIssuers: KnownIssuers(["Brindlemoor Labs"])).details.issuer == "Quayside Gallery")
     }
 
-    @Test func neverTakesAKnownNameSoldOnAReceiptAsTheIssuer() {
-        let lines = [
-            line("MAISON PERLIER", y: 0.03, height: 0.018),
-            line("Brindlemoor", y: 0.12),
-            TextLine(text: "2", frame: CGRect(x: 0.63, y: 0.12, width: 0.03, height: 0.011)),
-            TextLine(text: "4,10", frame: CGRect(x: 0.75, y: 0.12, width: 0.1, height: 0.011)),
-            line("TOTAL", y: 0.21, height: 0.018),
-            TextLine(text: "4,10 €", frame: CGRect(x: 0.7, y: 0.21, width: 0.15, height: 0.018)),
-        ]
-        #expect(detector.detect(lines: lines, aspectRatio: 0.36, knownIssuers: KnownIssuers(["Brindlemoor"])).details.issuer == "Maison Perlier")
+    @Test(arguments: ["2", "2 x 2,05", "0,500 kg", "2 × 2.05"])
+    func neverTakesAKnownNameSoldOnAReceiptAsTheIssuer(quantity: String) {
+        for name in ["Brindlemoor", "7V"] {
+            let lines = [
+                line("MAISON PERLIER", y: 0.03, height: 0.018),
+                line(name, y: 0.12),
+                TextLine(text: quantity, frame: CGRect(x: 0.63, y: 0.12, width: 0.1, height: 0.011)),
+                TextLine(text: "4,10", frame: CGRect(x: 0.75, y: 0.12, width: 0.1, height: 0.011)),
+                line("TOTAL", y: 0.21, height: 0.018),
+                TextLine(text: "4,10 €", frame: CGRect(x: 0.7, y: 0.21, width: 0.15, height: 0.018)),
+            ]
+            #expect(detector.detect(lines: lines, aspectRatio: 0.36, knownIssuers: KnownIssuers([name])).details.issuer == "Maison Perlier")
+        }
     }
 
     @Test func takesAKnownNameOnTheRowOfAnAmountInAnotherColumn() {
@@ -954,6 +957,17 @@ struct DocumentDetectorTests {
             line("Lorem ipsum dolor sit amet", y: 0.5),
         ]
         #expect(detector.detect(lines: lines, knownIssuers: KnownIssuers(["Brindlemoor Labs"])).details.issuer == "Brindlemoor Labs")
+    }
+
+    @Test func recognizesAKnownClinicUnderTheDoctorsCredentials() {
+        let lines = [
+            line("Dr Clara Marven", y: 0.04, height: 0.02),
+            line("Médecin généraliste", y: 0.063),
+            line("Centre Médical Lumen", y: 0.077),
+            line("Lorem ipsum", y: 0.5),
+        ]
+        #expect(detector.detect(lines: lines).details.issuer == "Dr Clara Marven")
+        #expect(detector.detect(lines: lines, knownIssuers: KnownIssuers(["Centre Médical Lumen"])).details.issuer == "Centre Médical Lumen")
     }
 
     @Test func neverTakesAnOwnerAsAKnownIssuer() {
