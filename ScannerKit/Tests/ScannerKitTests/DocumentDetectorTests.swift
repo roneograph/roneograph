@@ -849,20 +849,34 @@ struct DocumentDetectorTests {
         TextLine(text: "HARVEST", frame: CGRect(x: 0.1, y: 0.6, width: 0.2, height: 0.011)),
         TextLine(text: "Bank: Harvest Paris", frame: CGRect(x: 0.1, y: 0.1, width: 0.5, height: 0.011)),
         TextLine(text: "Harvest", frame: CGRect(x: 0.6, y: 0.18, width: 0.3, height: 0.011)),
+        TextLine(text: "Paid to Harvest", frame: CGRect(x: 0.1, y: 0.1, width: 0.3, height: 0.011)),
+        TextLine(text: "Harvest card: 4521", frame: CGRect(x: 0.1, y: 0.1, width: 0.3, height: 0.011)),
     ])
     func ignoresAKnownIssuerOnlyMentioned(mention: TextLine) {
         let lines = statement(with: [mention])
         #expect(detector.detect(lines: lines, knownIssuers: KnownIssuers(["Harvest"])).details.issuer == "Harbor Point Plaza")
     }
 
-    @Test func ignoresKnownNamesTooShortOrGenericToTellApart() {
-        let lines = statement(with: [line("QX", y: 0.08), line("Group", y: 0.11)])
-        #expect(detector.detect(lines: lines, knownIssuers: KnownIssuers(["QX", "Group"])).details.issuer == "Harbor Point Plaza")
+    @Test(arguments: ["QX", "Group"])
+    func ignoresKnownNamesTooShortOrGenericToTellApart(name: String) {
+        let lines = statement(with: [line(name, y: 0.08)])
+        #expect(detector.detect(lines: lines, knownIssuers: KnownIssuers([name])).details.issuer == "Harbor Point Plaza")
     }
 
-    @Test func prefersTheWidestKnownName() {
-        let lines = statement(with: [line("BRINDLEMOOR LABS", y: 0.08)])
+    @Test(arguments: [("BRINDLEMOOR LABS", 0.08), ("Brindlemoor Labs SAS au capital de 10 000 €", 0.95)])
+    func prefersTheWidestKnownName(text: String, y: Double) {
+        let lines = statement(with: [line(text, y: y)])
         #expect(detector.detect(lines: lines, knownIssuers: KnownIssuers(["Brindlemoor", "Brindlemoor Labs"])).details.issuer == "Brindlemoor Labs")
+    }
+
+    @Test(arguments: [0.06, 0.6])
+    func keepsTheBestEvidenceOfAKnownNameShownSeveralTimes(mentionY: Double) {
+        let lines = statement(with: [
+            line("QUILLFEATHER", y: 0.08),
+            line("Paid to Quillfeather", y: mentionY),
+            line("Brindlemoor SAS au capital de 10 000 €", y: 0.95),
+        ])
+        #expect(detector.detect(lines: lines, knownIssuers: KnownIssuers(["Brindlemoor", "Quillfeather"])).details.issuer == "Quillfeather")
     }
 
     @Test func prefersTheBestShownKnownName() {
