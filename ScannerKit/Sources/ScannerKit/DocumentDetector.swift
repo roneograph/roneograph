@@ -757,6 +757,8 @@ public struct DocumentDetector: Sendable {
 
     /// What tells a date is the date of the document, weakest first; the first of equally told dates wins.
     enum DateEvidence: Int, Comparable {
+        /// A debit date, the date of a debit notice only when nothing else is dated.
+        case debit
         /// Low on the page, or far into a long line, as in a sentence.
         case body
         case periodEnd
@@ -823,7 +825,9 @@ public struct DocumentDetector: Sendable {
             }
             let isInSentence = text.distance(from: text.startIndex, to: match.range.lowerBound) > 40
             let evidence: DateEvidence
-            if Self.contains(Self.issueDateLabels, in: label) {
+            if Self.contains(Self.debitDateLabels, in: label) {
+                evidence = .debit
+            } else if Self.contains(Self.issueDateLabels, in: label) {
                 evidence = .issueLabel
             } else if isInSentence {
                 evidence = .body
@@ -857,6 +861,7 @@ public struct DocumentDetector: Sendable {
 
     private static let issueDateLabels = DocumentVocabulary.issueDateLabels.map(words)
     private static let otherDateLabels = DocumentVocabulary.otherDateLabels.map(words)
+    private static let debitDateLabels = DocumentVocabulary.debitDateLabels.map(words)
 
     /// Whether one of the phrases, prepared with `words`, appears as whole words in the text.
     static func contains(_ phrases: [String], in text: String) -> Bool {

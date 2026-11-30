@@ -291,7 +291,7 @@ enum DocumentVocabulary {
         "lunedi", "martedi", "mercoledi", "giovedi", "venerdi", "sabato", "domenica",
     ]
 
-    /// Words before a date that make it something else than the date of the document: due, validity, birth, start, delivery, debit or next dates.
+    /// Words before a date that make it something else than the date of the document: due, validity, birth, start, delivery or next dates.
     static let otherDateLabels = [
         "échéance", "due", "payable", "pay by", "à payer avant", "limite", "zahlbar", "fällig", "vencimiento", "plazo", "scadenza", "scade", "entro",
         "valable", "validité", "valid", "expiry", "expire", "expires", "expiration", "gültig", "validez", "válido", "valido", "validità",
@@ -300,9 +300,11 @@ enum DocumentVocabulary {
         "einzugsdatum", "efecto", "vigor", "decorrenza", "attivazione", "à compter", "à partir", "a partir", "seit", "ab dem", "desde",
         "livraison", "delivery", "lieferdatum", "entrega", "consegna", "collected", "jusqu'au", "until", "hasta", "fino al", "bis",
         "déposé le", "posted", "aufgegeben am", "imbucato", "au plus tard", "at the latest", "no later than", "spätestens",
-        "prélevé", "prélevée", "prélèvement", "débité", "debited", "abgebucht", "buchen", "addebito", "addebitato",
         "next", "prochain", "prochaine", "nächste", "nächster",
     ]
+
+    /// Words before a debit date, the date of a debit notice but never of an invoice that also gives its debit date.
+    static let debitDateLabels = ["prélevé", "prélevée", "prélèvement", "débité", "debited", "abgebucht", "buchen", "addebito", "addebitato"]
 
     /// Words between the two dates of a period.
     static let periodEnds = ["au", "to", "bis", "al", "-", "–", "hasta"]
