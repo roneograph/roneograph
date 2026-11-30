@@ -404,8 +404,33 @@ struct DocumentDetectorTests {
     }
 
     @Test func takesAShopNamedWithAGreetingSetInLargeLetters() {
-        let lines = [line("CIAO LUMEN", y: 0.03, height: 0.025), line("Coperti 2", y: 0.2), line("Lorem ipsum", y: 0.5)]
+        let lines = [
+            line("CIAO LUMEN", y: 0.03, height: 0.025),
+            line("Coperti 2", y: 0.2),
+            line("Espresso", y: 0.25),
+            TextLine(text: "2,10", frame: CGRect(x: 0.75, y: 0.25, width: 0.1, height: 0.011)),
+            line("Lorem ipsum", y: 0.5),
+        ]
         #expect(detector.detect(lines: lines, aspectRatio: 0.36).details.issuer == "Ciao Lumen")
+    }
+
+    @Test(arguments: ["MERCI POUR V0TRE ACHAT", "DANKE FÜR DEN BESUCH", "MERCI"])
+    func neverTakesALargeThanksSentenceOverTheShopName(text: String) {
+        let lines = [line("Café Lumen", y: 0.03, height: 0.015), line(text, y: 0.08, height: 0.025), line("Lorem ipsum", y: 0.5), line("Dolor sit amet", y: 0.52)]
+        #expect(detector.detect(lines: lines, aspectRatio: 0.36).details.issuer == "Café Lumen")
+    }
+
+    @Test func neverTakesALargeThanksUnderTheAmountsOfAReceiptOverTheShopName() {
+        let lines = [
+            line("Café Lumen", y: 0.03, height: 0.015),
+            line("Espresso", y: 0.1),
+            TextLine(text: "2,10", frame: CGRect(x: 0.75, y: 0.1, width: 0.1, height: 0.011)),
+            line("TOTAL", y: 0.15),
+            TextLine(text: "2,10 €", frame: CGRect(x: 0.7, y: 0.15, width: 0.15, height: 0.011)),
+            line("GRAZIE MILLE", y: 0.22, height: 0.025),
+            line("Lorem ipsum", y: 0.5),
+        ]
+        #expect(detector.detect(lines: lines, aspectRatio: 0.36).details.issuer == "Café Lumen")
     }
 
     @Test(arguments: ["Your Account Summary", "Pour nous contacter", "Votre conseiller", "Ihre Ansprechpartnerin"])

@@ -353,6 +353,9 @@ enum DocumentVocabulary {
         "gracias", "messieurs",
     ]
 
+    /// Words that make a greeting the start of a sentence, folded: "Merci de", "Thank you for", "Grazie e", "Danke für".
+    static let greetingLinks: Set<String> = ["de", "d", "du", "des", "pour", "for", "por", "per", "fur", "and", "et", "e", "y", "und", "a", "to"]
+
     /// Words that address the reader or speak for the sender, found in headings and sentences but not in names: "Your account", "Pour nous contacter".
     static let pronouns: Set<String> = [
         "you", "your", "yours", "we", "our", "us", "vous", "votre", "vos", "nous", "notre", "nos", "sie", "ihr", "ihre", "ihren", "ihrem", "ihrer",

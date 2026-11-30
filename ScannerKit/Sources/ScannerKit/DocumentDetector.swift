@@ -530,11 +530,15 @@ public struct DocumentDetector: Sendable {
             || (2...3).contains { count in words.count >= count && DocumentVocabulary.recipientPrefixes.contains(words.prefix(count).joined(separator: " ")) }
     }
 
-    /// "Bonjour Camille,", "Merci et à bientôt": a greeting or thanks set in the text or ending with a comma,
-    /// but not the name of a shop starting with such a word, as "CIAO LUMEN" set in large letters over a receipt.
+    /// "Bonjour Camille,", "Merci et à bientôt": a greeting or thanks, but not the name of a shop starting with such a word, as "CIAO LUMEN" set in large letters over a receipt.
+    /// In large letters, it still is one when it goes on as a sentence, ends with a comma or comes after the amounts of a receipt.
     private static func isGreeting(_ line: Line, on page: Page) -> Bool {
-        guard let first = line.words.first, DocumentVocabulary.greetings.contains(first.undottedKey) else { return false }
-        return !page.isLarge(line) || line.text.hasSuffix(",")
+        let words = line.words.map(\.undottedKey)
+        guard let first = words.first, DocumentVocabulary.greetings.contains(first) else { return false }
+        let next = words.dropFirst().first.map { String($0.split(separator: "'").first ?? "") }
+        let isSentence = next.map(DocumentVocabulary.greetingLinks.contains) ?? true
+        let closesTheAmounts = page.lines.contains { $0.role == .amountRow && $0.frame.maxY <= line.frame.minY }
+        return !page.isLarge(line) || line.text.hasSuffix(",") || isSentence || closesTheAmounts
     }
 
     /// The lines labeling an amount, as the rows of a receipt or a table: "TOTAL", "Card", "Pain aux noix"; never the issuer.
