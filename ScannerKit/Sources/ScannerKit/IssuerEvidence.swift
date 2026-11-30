@@ -105,7 +105,7 @@ struct IssuerEvidence {
 
     // MARK: Names
 
-    private static let connectors: Set<String> = ["&", "de", "du", "des", "di", "del", "della", "delle", "y", "et", "und", "and", "of", "le", "la", "les", "il"]
+    private static let connectors: Set<String> = ["de", "du", "des", "di", "del", "della", "delle", "y", "et", "und", "and", "of", "le", "la", "les", "il"]
     private static let sentenceStarts: Set<String> = ["tra", "entre", "between", "zwischen", "der", "die", "das", "the", "el", "par", "by", "from", "con", "with", "mit"]
 
     /// The capitalized words right before a legal form: "Voltaria Énergie" in "Voltaria Énergie SAS au capital de 500 000 €".
@@ -118,7 +118,7 @@ struct IssuerEvidence {
                 var text = previous.text
                 if words.isEmpty, text.hasSuffix(",") { text = text.dropLast() }
                 guard !text.isEmpty, !text.hasSuffix(","), !text.hasSuffix(":"), !text.hasSuffix(")"), !"·|-–—(".contains(text) else { break }
-                let isConnector = connectors.contains(previous.key)
+                let isConnector = connectors.contains(previous.key) || previous.text == "&"
                 guard isConnector || text.first?.isUppercase == true, words.count < 6 else { break }
                 words.insert(text, at: 0)
             }

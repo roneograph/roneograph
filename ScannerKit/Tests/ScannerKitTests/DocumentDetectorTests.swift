@@ -562,6 +562,11 @@ struct DocumentDetectorTests {
         #expect(detector.detect(lines: lines).details.issuer == "Brightwater Broadband")
     }
 
+    @Test func keepsAnAmpersandInTheNameBeforeALegalForm() {
+        let lines = [line("Lorem ipsum", y: 0.5), line("Martin & Fils SARL au capital de 10 000 € · SIRET 123 456 789 00012", y: 0.94, height: 0.008)]
+        #expect(detector.detect(lines: lines).details.issuer == "Martin & Fils")
+    }
+
     @Test func prefersANameWithEvidenceOverAPlainHeaderLine() {
         let lines = [
             line("Service clients", y: 0.04),
