@@ -442,8 +442,9 @@ public struct DocumentDetector: Sendable {
     static func issuerCandidates(in page: Page, clues: [[(range: Range<Int>, tag: Clue)]], evidence: IssuerEvidence) -> [Line] {
         let credentials = credentialLines(of: page)
         let rows = amountLabels(of: page)
+        let recipients = recipientLines(of: page)
         return joiningContinuations(of: page).filter { indices, line in
-            if line.isOwn || indices.contains(where: credentials.contains) || indices.contains(where: rows.contains) { return false }
+            if line.isOwn || [credentials, rows, recipients].contains(where: { !$0.isDisjoint(with: indices) }) { return false }
             let text = line.text.trimmingCharacters(in: .whitespaces)
             let letters = text.filter(\.isLetter).count
             let digits = text.filter(\.isNumber).count
@@ -507,6 +508,26 @@ public struct DocumentDetector: Sendable {
 
     private static func isAmount(_ text: String) -> Bool {
         text.trimmingCharacters(in: .whitespaces).wholeMatch(of: /[-−]?(?:[€$£]\s?)?\d{1,3}(?:[ .,'\u{00A0}\u{202F}]?\d{3})*[.,]\d{2}(?:\s?(?:€|EUR|\$|£|CHF))?/) != nil
+    }
+
+    /// The lines naming whom the document is for or who handles it: stacked under "Herrn und Frau" or "Bill to", or next to "Suivi par :".
+    private static func recipientLines(of page: Page) -> Set<Int> {
+        var recipients = Set<Int>()
+        for (index, line) in page.lines.enumerated() {
+            let words = line.words.map(\.undottedKey)
+            let isPrefix = (1...3).contains(words.count) && words.allSatisfy { DocumentVocabulary.recipientPrefixes.contains($0) || linkingWords.contains($0) }
+            let isLabel = DocumentVocabulary.recipientLabels.contains(words.joined(separator: " "))
+            guard isPrefix || isLabel else { continue }
+            var stacked = [line]
+            for next in page.lines.indices where next > index && stacked.count <= 2 && isRightUnder(page.lines[next], stacked[stacked.count - 1]) && !isAddress(page.lines[next]) {
+                recipients.insert(next)
+                stacked.append(page.lines[next])
+            }
+            if isLabel, let value = page.neighbor(of: line, toTheRight: true), let valueIndex = page.lines.firstIndex(where: { $0.frame == value.frame }) {
+                recipients.insert(valueIndex)
+            }
+        }
+        return recipients
     }
 
     /// The lines stacked right under a name such as "Docteur Camille Arnaud": the specialty and titles of that person, not other issuers.

@@ -405,6 +405,28 @@ struct DocumentDetectorTests {
         #expect(detector.detect(lines: lines).details.issuer == "Corvane Analytics")
     }
 
+    @Test func neverTakesTheNamesUnderARecipientPrefixAsTheIssuer() {
+        let lines = [
+            line("Herrn und Frau", y: 0.2, height: 0.016),
+            line("Dr. Jordan Ellery", y: 0.217, height: 0.018),
+            line("Dr. Camille Ellery", y: 0.236, height: 0.018),
+            line("Lindenweg 4", y: 0.255, height: 0.016),
+            line("Lorem ipsum", y: 0.5),
+        ]
+        #expect(detector.detect(lines: lines).details.issuer == nil)
+    }
+
+    @Test func neverTakesTheNameOfTheCustomerOrOfTheHandlerAsTheIssuer() {
+        let lines = [
+            line("Bill to", y: 0.16, height: 0.013),
+            line("Jordan Ellery", y: 0.175, height: 0.013),
+            TextLine(text: "Suivi par :", frame: CGRect(x: 0.1, y: 0.25, width: 0.1, height: 0.012)),
+            TextLine(text: "CAMILLE ARNAUD", frame: CGRect(x: 0.25, y: 0.25, width: 0.15, height: 0.012)),
+            line("Lorem ipsum", y: 0.5),
+        ]
+        #expect(detector.detect(lines: lines).details.issuer == nil)
+    }
+
     @Test func neverTakesALineWithoutANameAsTheIssuer() {
         let lines = [line("(Bitte bei Rückfragen angeben)", y: 0.04, height: 0.03), line("Lorem ipsum", y: 0.5)]
         let detected = detector.detect(lines: lines)

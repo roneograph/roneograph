@@ -328,6 +328,14 @@ enum DocumentVocabulary {
         "to the attention", "z.hd", "zhd", "c/o",
     ]
 
+    /// Labels over or before the name of the person a document is for or who handles it, folded: "Bill to", "Facturé à", "Suivi par".
+    static let recipientLabels: Set<String> = [
+        "bill to", "billed to", "invoice to", "ship to", "sold to", "deliver to", "customer", "customer name", "your contact", "facture a",
+        "facturer a", "adresse de facturation", "livrer a", "client", "nom du client", "suivi par", "dossier suivi par", "interlocuteur",
+        "rechnungsempfanger", "rechnungsadresse", "lieferadresse", "empfanger", "ansprechpartner", "sachbearbeiter", "bearbeiter", "facturar a",
+        "enviar a", "cliente", "fatturare a", "intestatario",
+    ]
+
     /// The first words of greetings and thanks, which name the reader or nobody: "Bonjour Camille", "Merci de votre visite".
     static let greetings: Set<String> = [
         "hello", "hi", "thank", "thanks", "bonjour", "bonsoir", "merci", "hallo", "danke", "buongiorno", "buonasera", "ciao", "grazie", "hola",
