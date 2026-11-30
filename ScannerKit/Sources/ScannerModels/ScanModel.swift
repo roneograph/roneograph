@@ -234,7 +234,7 @@ public final class ScanModel: Identifiable {
         }
         guard var document = read, !isDeleted else { return false }
         scan.read = ReadDocument(details: document.details, parts: document.parts)
-        let learned = settings.learnedIssuer(for: document.issuerKeys)
+        let learned = settings.learnedIssuer(for: document.issuerKeys, issuer: document.details.issuer)
         var remembered = Set<RememberedValue>()
         if let issuer = learned?.issuer {
             if issuer != document.details.issuer { remembered.insert(.issuer) }
@@ -381,7 +381,7 @@ public final class ScanModel: Identifiable {
 
     /// Forgets what was remembered for the issuer, and puts back what was read on the page for this scan; the name follows when it was the remembered one or a suggestion.
     public func forget(_ values: Set<RememberedValue>) {
-        settings.forget(values, keys: scan.issuerKeys)
+        settings.forget(values, keys: scan.issuerKeys, label: scan.details.issuer)
         let restored = values.intersection(scan.remembered)
         guard !restored.isEmpty else { return }
         if restored.contains(.owner) { scan.owner = ScanOwner(id: settings.value.defaultOwnerID, isDefault: true) }

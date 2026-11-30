@@ -983,6 +983,63 @@ struct ScanModelTests {
         #expect(second.scan.remembered.isEmpty)
     }
 
+    @Test func appliesWhatWasLearnedForAKnownIssuerOnAPageWhoseKeysDiffer() async throws {
+        let fixture = try Fixture()
+        let first = await scan(reading: ["Harbor Point Gallery", "Brindlemoor", "Monthly statement"], in: fixture)
+        var details = first.scan.details
+        details.issuer = "Brindlemoor"
+        details.documentType = .medical
+        first.setDetails(details)
+        first.rename("Brindlemoor care")
+
+        let second = await scan(reading: ["Quayside Gallery", "Brindlemoor", "Monthly statement"], in: fixture)
+        try #require(!second.scan.issuerKeys.contains(where: first.scan.issuerKeys.contains))
+        #expect(second.scan.details.issuer == "Brindlemoor")
+        #expect(second.scan.details.documentType == .medical)
+        #expect(second.scan.title == "Brindlemoor care")
+        #expect(second.scan.remembered == [.name, .documentType])
+    }
+
+    @Test func aCorrectionOnAPageFoundByTheIssuerNameGoesToWhatWasLearnedForIt() async throws {
+        let fixture = try Fixture()
+        let first = await scan(reading: ["Harbor Point Gallery", "Brindlemoor", "Monthly statement"], in: fixture)
+        var details = first.scan.details
+        details.issuer = "Brindlemoor"
+        details.documentType = .medical
+        first.setDetails(details)
+        let second = await scan(reading: ["Quayside Gallery", "Brindlemoor", "Monthly statement"], in: fixture)
+
+        second.rename("Brindlemoor care")
+        #expect(fixture.settings.value.learnedIssuers.count == 1)
+        #expect(fixture.settings.value.learnedIssuers.first?.keys == second.scan.issuerKeys + first.scan.issuerKeys)
+        #expect(fixture.settings.learnedIssuer(for: second.scan.issuerKeys)?.documentType == .medical)
+
+        second.forget([.documentType])
+        #expect(fixture.settings.value.learnedIssuers.count == 1)
+        let learned = try #require(fixture.settings.learnedIssuer(for: second.scan.issuerKeys))
+        #expect(learned.issuer == "Brindlemoor")
+        #expect(learned.documentType == nil)
+        #expect(learned.name != nil)
+    }
+
+    @Test func anIssuerTypedOverAKnownOneIsLearnedApart() async throws {
+        let fixture = try Fixture()
+        let first = await scan(reading: ["Harbor Point Gallery", "Brindlemoor", "Monthly statement"], in: fixture)
+        var details = first.scan.details
+        details.issuer = "Brindlemoor"
+        details.documentType = .medical
+        first.setDetails(details)
+        let second = await scan(reading: ["Quayside Gallery", "Brindlemoor", "Monthly statement"], in: fixture)
+
+        details = second.scan.details
+        details.issuer = "Quayside Gallery"
+        second.setDetails(details)
+        #expect(fixture.settings.learnedIssuer(for: first.scan.issuerKeys)?.issuer == "Brindlemoor")
+        #expect(fixture.settings.learnedIssuer(for: first.scan.issuerKeys)?.keys == first.scan.issuerKeys)
+        #expect(fixture.settings.learnedIssuer(for: second.scan.issuerKeys)?.issuer == "Quayside Gallery")
+        #expect(fixture.settings.value.learnedIssuers.count == 2)
+    }
+
     @Test func anOwnerNamedOnThePageWinsOverTheOneRememberedForTheIssuer() async throws {
         let fixture = try Fixture()
         let holding = try #require(fixture.settings.addOwner("Fernwood Holding"))

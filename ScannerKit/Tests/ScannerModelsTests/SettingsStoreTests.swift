@@ -55,6 +55,28 @@ struct SettingsStoreTests {
         #expect(SettingsStore(defaults: fixture.defaults).learnedIssuer(for: ["lumen-energy.example"]) == LearnedIssuer(keys: ["lumen-energy.example"], issuer: "Lumen Energy", documentType: DocumentType("House")))
     }
 
+    @Test func findsWhatWasLearnedForAnIssuerOfTheSameNameWhenNoKeyIsShared() throws {
+        let fixture = try Fixture()
+        fixture.settings.learn(keys: ["lumen-energy.example"]) { $0.issuer = "Lumen Énergie"; $0.documentType = .invoice }
+        fixture.settings.learn(keys: ["lumen energy"]) { $0.documentType = .insurance }
+        #expect(fixture.settings.learnedIssuer(for: ["lumen energie sas"], issuer: "LUMEN ENERGIE SAS")?.documentType == .invoice)
+        #expect(fixture.settings.learnedIssuer(for: ["lumen energy"], issuer: "Lumen Énergie")?.documentType == .insurance)
+        #expect(fixture.settings.learnedIssuer(for: ["lumen energie services"], issuer: "Lumen Énergie Services") == nil)
+        #expect(fixture.settings.learnedIssuer(for: ["lumen energie"]) == nil)
+    }
+
+    @Test func addsTheKeysToWhatWasLearnedForAnIssuerOfTheSameName() throws {
+        let fixture = try Fixture()
+        fixture.settings.learn(keys: ["lumen-energy.example"]) { $0.issuer = "Lumen Énergie"; $0.documentType = .invoice }
+        fixture.settings.learn(keys: ["lumen energie"], label: "Lumen Énergie") { $0.owner = fixture.settings.value.defaultOwnerID }
+        #expect(fixture.settings.value.learnedIssuers == [
+            LearnedIssuer(keys: ["lumen energie", "lumen-energy.example"], label: "Lumen Énergie", issuer: "Lumen Énergie", documentType: .invoice, owner: fixture.settings.value.defaultOwnerID),
+        ])
+        fixture.settings.forget([.documentType], keys: ["lumen energie sas"], label: "Lumen Énergie")
+        #expect(fixture.settings.value.learnedIssuers.map(\.keys) == [["lumen energie sas", "lumen energie", "lumen-energy.example"]])
+        #expect(fixture.settings.value.learnedIssuers.first?.documentType == nil)
+    }
+
     @Test func forgetsAnIssuerWhenNothingIsLeftToReuse() throws {
         let fixture = try Fixture()
         fixture.settings.learn(keys: ["lumen"]) { $0.name = NamePattern(name: "Lumen bill", details: .init(), date: .now) }

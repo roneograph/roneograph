@@ -79,6 +79,13 @@ public struct PaperlessMatcher: Sendable {
 
     static let legalForms = OwnerMatcher.legalForms.union(DocumentVocabulary.legalForms)
 
+    /// Whether two names differ only by case, accents, punctuation, legal forms and spaces between words, as "Northwind Labs SAS" and "NorthwindLabs";
+    /// never for names too short or too generic to tell, as "QX" or "Group".
+    public static func isSameName(_ name: String, as other: String) -> Bool {
+        let words = Self.words(name)
+        return isDistinctive(words) && words.joined() == Self.words(other).joined()
+    }
+
     /// Folded words without punctuation nor legal forms, unless the name is only legal forms.
     static func words(_ name: String) -> [String] {
         let words = OwnerMatcher.words(name)

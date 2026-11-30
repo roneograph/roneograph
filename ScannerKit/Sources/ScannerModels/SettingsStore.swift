@@ -110,29 +110,32 @@ public final class SettingsStore {
         value = settings
     }
 
-    /// What the user corrected on the last document recognized by one of these keys.
-    public func learnedIssuer(for keys: [String]) -> LearnedIssuer? {
+    /// What the user corrected on the last document recognized by one of these keys; when none is, on the last one whose issuer they set to the same name as `issuer`,
+    /// as the same sender may come with another layout, without its web address or read slightly differently.
+    public func learnedIssuer(for keys: [String], issuer: String? = nil) -> LearnedIssuer? {
         guard !keys.isEmpty else { return nil }
-        return value.learnedIssuers.first { $0.keys.contains(where: keys.contains) }
+        if let learned = value.learnedIssuers.first(where: { $0.keys.contains(where: keys.contains) }) { return learned }
+        guard let issuer else { return nil }
+        return value.learnedIssuers.first { $0.issuer.map { PaperlessMatcher.isSameName($0, as: issuer) } ?? false }
     }
 
     /// Remembers a correction for the next documents from the same issuer, keeping the other corrections made for it.
-    /// `label` is the issuer of the corrected document, to show who this is.
+    /// `label` is the issuer of the corrected document, to show who this is; what was learned for an issuer of that name takes these keys too.
     public func learn(keys: [String], label: String? = nil, _ change: (inout LearnedIssuer) -> Void) {
         guard !keys.isEmpty else { return }
-        var learned = learnedIssuer(for: keys) ?? LearnedIssuer(keys: keys)
-        learned.keys = keys
+        var learned = learnedIssuer(for: keys, issuer: label) ?? LearnedIssuer(keys: keys)
+        learned.keys = learned.keys.contains(where: keys.contains) ? keys : keys + learned.keys
         if let label { learned.label = label }
         change(&learned)
-        var issuers = value.learnedIssuers.filter { !$0.keys.contains(where: keys.contains) }
+        var issuers = value.learnedIssuers.filter { !$0.keys.contains(where: learned.keys.contains) }
         if !learned.isEmpty { issuers.insert(learned, at: 0) }
         value.learnedIssuers = Array(issuers.prefix(Self.learnedIssuersLimit))
     }
 
     /// Forgets some of the corrections for an issuer, keeping the others.
-    public func forget(_ values: Set<RememberedValue>, keys: [String]) {
-        guard learnedIssuer(for: keys) != nil else { return }
-        learn(keys: keys) { learned in
+    public func forget(_ values: Set<RememberedValue>, keys: [String], label: String? = nil) {
+        guard learnedIssuer(for: keys, issuer: label) != nil else { return }
+        learn(keys: keys, label: label) { learned in
             if values.contains(.name) { learned.name = nil }
             if values.contains(.documentType) { learned.documentType = nil }
             if values.contains(.issuer) { learned.issuer = nil }

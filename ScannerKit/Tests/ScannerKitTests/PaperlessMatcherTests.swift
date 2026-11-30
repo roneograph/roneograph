@@ -42,6 +42,14 @@ struct PaperlessMatcherTests {
         #expect(matcher("Lumen", "Lumen Énergie", "Lumen Energy", "NorthwindLabs").match(name, tolerance: .cosmetic)?.name == expected)
     }
 
+    @Test func tellsNamesThatOnlyDifferByCaseAccentsPunctuationLegalFormsAndSpaces() {
+        #expect(PaperlessMatcher.isSameName("LUMEN-ÉNERGIE SAS", as: "Lumen Energie"))
+        #expect(PaperlessMatcher.isSameName("Northwind Labs", as: "NorthwindLabs"))
+        #expect(!PaperlessMatcher.isSameName("Lumen Énergie Services", as: "Lumen Énergie"))
+        #expect(!PaperlessMatcher.isSameName("Group", as: "GROUP"))
+        #expect(!PaperlessMatcher.isSameName("QX", as: "QX"))
+    }
+
     @Test(arguments: ["Taxis V7x", "Voltariane", "Énergie Voltaria"])
     func refusesWordsThatOnlyStartAlikeOrComeInAnotherOrder(name: String) {
         #expect(matcher("Taxi V7", "Voltaria Énergie").match(name) == nil)
