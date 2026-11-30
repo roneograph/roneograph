@@ -269,7 +269,8 @@ public struct DocumentDetector: Sendable {
         }
         var scores: [DocumentType: Double] = [:]
         for (_, (documentType, weight)) in best.sorted(by: { $0.key < $1.key }) { scores[documentType, default: 0] += weight }
-        if let aspectRatio, aspectRatio < 0.5 { scores[.receipt, default: 0] += 2 }
+        // Photos of A4 and Letter pages measure 0.68 or more: anything narrower is more likely a till roll.
+        if let aspectRatio, aspectRatio < 0.65 { scores[.receipt, default: 0] += aspectRatio < 0.5 ? 2 : 1 }
 
         let ranked = DocumentType.builtIn.filter { $0 != .letter && $0 != .other }.map { ($0, scores[$0] ?? 0) }
         let winner = ranked.max { $0.1 < $1.1 }

@@ -151,7 +151,12 @@ struct DocumentDetectorTests {
     @Test func narrowPagesLeanTowardsReceipts() {
         let lines = [line("PAIN DE CAMPAGNE 3,20", y: 0.1), line("CB SANS CONTACT 3,20", y: 0.2)]
         #expect(detector.detect(lines: lines).details.documentType == .other)
+        #expect(detector.detect(lines: lines, aspectRatio: 0.7).details.documentType == .other)
+        #expect(detector.detect(lines: lines, aspectRatio: 0.6).details.documentType == .receipt)
         #expect(detector.detect(lines: lines, aspectRatio: 0.35).details.documentType == .receipt)
+        let card = [line("CB 3,20", y: 0.1)]
+        #expect(detector.detect(lines: card, aspectRatio: 0.6).details.documentType == .other)
+        #expect(detector.detect(lines: card, aspectRatio: 0.35).details.documentType == .receipt)
     }
 
     // MARK: Issuer
