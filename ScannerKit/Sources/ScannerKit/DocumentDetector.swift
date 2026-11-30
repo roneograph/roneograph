@@ -469,7 +469,7 @@ public struct DocumentDetector: Sendable {
 
     // MARK: Issuer
 
-    /// Name-like lines in the header, except an owner's name or address, and a label alone or with a number, as "Tavolo 4".
+    /// Name-like lines in the header that may name the issuer, as neither an owner, a recipient, a row of amounts nor a label alone or with a number, as "Tavolo 4".
     /// An uncertain reading, as of a logo, counts only when a web domain or a legal name on the page confirms it.
     /// A known issuer such as "Finances publiques" counts anywhere in the header; a state emblem such as "République française" never does.
     static func issuerCandidates(in page: Page, clues: [[(range: Range<Int>, tag: Clue)]], evidence: IssuerEvidence) -> [Line] {
