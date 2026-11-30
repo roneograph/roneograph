@@ -1141,20 +1141,43 @@ struct ScanModelTests {
         #expect(third.scan.title != "Gallery statement")
     }
 
-    @Test func anIssuerTypedOverAKnownOneTakesTheNameTheLayoutToldAndOnlyItsOwnDomain() async throws {
+    @Test func aKnownIssuerShownWithAnotherOneNeitherTakesNorTeachesTheOtherOnesDomain() async throws {
         let fixture = try Fixture()
         try await correctToBrindlemoor(in: fixture)
-        let second = await scan(reading: ["Quayside Gallery", "Brindlemoor", "www.quaysidegallery.com · www.brindlemoor.com"], in: fixture)
-        try #require(second.scan.details.issuer == "Brindlemoor")
-        try #require(Set(second.scan.issuerKeys.evidence) == ["quaysidegallery.com", "brindlemoor.com"])
+        let gallery = ["Quayside Gallery", "Monthly statement", "www.quaysidegallery.com"]
+        let first = await scan(reading: gallery, in: fixture)
+        first.setDetails(DocumentDetails(documentType: .certificate, issuer: first.scan.details.issuer, date: first.scan.details.date))
 
-        second.setDetail(\.issuer, to: "Quayside Gallery")
-        #expect(fixture.settings.learnedIssuer(for: ["quayside gallery"]) == LearnedIssuer(keys: ["quayside gallery", "quaysidegallery.com"], label: "Quayside Gallery", issuer: "Quayside Gallery"))
+        let mixed = await scan(reading: ["Quayside Gallery", "Brindlemoor", "www.quaysidegallery.com · www.brindlemoor.com"], in: fixture)
+        try #require(mixed.scan.details.issuer == "Brindlemoor")
+        try #require(Set(mixed.scan.issuerKeys.evidence) == ["quaysidegallery.com", "brindlemoor.com"])
+        #expect(mixed.scan.details.documentType == .medical)
+        mixed.setDetails(DocumentDetails(documentType: .invoice, issuer: mixed.scan.details.issuer, date: mixed.scan.details.date))
+        #expect(fixture.settings.learnedIssuer(for: ["brindlemoor.com"])?.keys.contains("quaysidegallery.com") == false)
 
-        let third = await scan(reading: ["Brindlemoor", "Monthly statement", "www.brindlemoor.com"], in: fixture)
-        #expect(third.scan.details.issuer == "Brindlemoor")
-        let fourth = await scan(reading: ["Northwind Arts", "Monthly statement", "www.quaysidegallery.com"], in: fixture)
-        #expect(fourth.scan.details.issuer == "Quayside Gallery")
+        let next = await scan(reading: gallery, in: fixture)
+        #expect(next.scan.details.issuer == "Quayside Gallery")
+        #expect(next.scan.details.documentType == .certificate)
+        let alone = await scan(reading: ["Northwind Arts", "Monthly statement", "www.quaysidegallery.com"], in: fixture)
+        #expect(alone.scan.details.issuer == "Northwind Arts")
+    }
+
+    @Test func aKnownIssuerWrittenAnotherWayOnThePageIsNotTakenForAnother() async throws {
+        let fixture = try Fixture()
+        let page = ["Northwind Labs", "Monthly statement"]
+        let correspondents: (Owner, PaperlessObjectKind) -> PaperlessMatcher? = { _, kind in
+            kind == .correspondent ? PaperlessMatcher([PaperlessObject(id: 1, name: "NorthwindLabs")]) : nil
+        }
+        let first = await scan(reading: page, in: fixture) { $0.paperless = correspondents }
+        try #require(first.scan.details.issuer == "NorthwindLabs")
+        try #require(first.scan.issuerKeys.layoutIssuer == "Northwind Labs")
+        first.setDetail(\.issuer, to: "Quayside Gallery")
+        #expect(!first.learnsIssuer)
+        #expect(fixture.settings.value.learnedIssuers.isEmpty)
+
+        let second = await scan(reading: page, in: fixture) { $0.paperless = correspondents }
+        #expect(second.scan.details.issuer == "NorthwindLabs")
+        #expect(second.scan.remembered.isEmpty)
     }
 
     @Test func restoringTheKnownIssuerReadLearnsForItAgain() async throws {
