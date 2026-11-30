@@ -202,6 +202,8 @@ struct DocumentDetectorTests {
     @Test func leavesTrademarkSignsOutOfTheIssuer() {
         #expect(detector.detect(lines: [line("Northwind® Suites", y: 0.04, height: 0.03), line("Lorem ipsum", y: 0.5)]).details.issuer == "Northwind Suites")
         #expect(detector.detect(lines: [line("Lumen ™ Énergie©", y: 0.04, height: 0.03), line("Lorem ipsum", y: 0.5)]).details.issuer == "Lumen Énergie")
+        let footer = [line("Lorem ipsum", y: 0.5), line("Northwind® Suites ™ SAS au capital de 10 000 €", y: 0.95, height: 0.008)]
+        #expect(detector.detect(lines: footer).parts.issuer == "Northwind Suites")
     }
 
     @Test func prefersANameWithALegalForm() {
