@@ -431,7 +431,6 @@ public final class ScanModel: Identifiable {
     /// Whether corrections can be reused for the next documents from the same issuer.
     public var learnsIssuer: Bool { learnsCorrections(withIssuer: scan.details.issuer) }
 
-    /// Whether corrections would be reused for the next documents from the same issuer once the scan has this issuer.
     public func learnsCorrections(withIssuer issuer: String?) -> Bool {
         !scan.issuerKeys.learned(for: issuer).isEmpty
     }
@@ -445,6 +444,9 @@ public final class ScanModel: Identifiable {
         let details = namedLikePaperless(details, issuerTolerance: isIssuerTyped ? .cosmetic : .related)
         guard details != old || isIssuerTyped != scan.isIssuerTyped else { return }
         let learnsIssuer = typesIssuer && details.issuer != old.issuer
+        if learnsIssuer, let typed = old.issuer, !scan.remembered.contains(.issuer), scan.issuerKeys.isReplaced(by: typed), !scan.issuerKeys.isReplaced(by: details.issuer) {
+            settings.unlearn(issuer: typed, keys: scan.issuerKeys.learned(for: typed))
+        }
         if learnsIssuer || details.documentType != old.documentType {
             settings.learn(keys: scan.issuerKeys.learned(for: details.issuer), label: details.issuer) { learned in
                 if learnsIssuer { learned.issuer = details.issuer }

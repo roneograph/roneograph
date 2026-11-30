@@ -150,11 +150,26 @@ public final class SettingsStore {
     /// Forgets some of the corrections found for the issuer read on a page, keeping the others and how the issuer is recognized.
     public func forget(_ values: Set<RememberedValue>, for keys: IssuerKeys) {
         guard let index = index(for: keys) else { return }
+        update(at: index) { learned in
+            if values.contains(.name) { learned.name = nil }
+            if values.contains(.documentType) { learned.documentType = nil }
+            if values.contains(.issuer) { learned.issuer = nil }
+            if values.contains(.owner) { learned.owner = nil }
+        }
+    }
+
+    /// Takes back an issuer learned for these keys: an issuer also recognized otherwise only loses them.
+    public func unlearn(issuer: String, keys: [String]) {
+        guard let index = value.learnedIssuers.firstIndex(where: { $0.keys.contains(where: keys.contains) }), value.learnedIssuers[index].issuer == issuer else { return }
+        update(at: index) { learned in
+            let others = learned.keys.filter { !keys.contains($0) }
+            if others.isEmpty { learned.issuer = nil } else { learned.keys = others }
+        }
+    }
+
+    private func update(at index: Int, _ change: (inout LearnedIssuer) -> Void) {
         var learned = value.learnedIssuers[index]
-        if values.contains(.name) { learned.name = nil }
-        if values.contains(.documentType) { learned.documentType = nil }
-        if values.contains(.issuer) { learned.issuer = nil }
-        if values.contains(.owner) { learned.owner = nil }
+        change(&learned)
         if learned.isEmpty {
             value.learnedIssuers.remove(at: index)
         } else {

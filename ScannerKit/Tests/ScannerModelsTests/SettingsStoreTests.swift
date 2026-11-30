@@ -92,6 +92,22 @@ struct SettingsStoreTests {
         #expect(fixture.settings.value.learnedIssuers.map(\.keys) == [["northwind"]])
     }
 
+    @Test func unlearnsAnIssuerOnlyForTheseKeys() throws {
+        let fixture = try Fixture()
+        fixture.settings.learn(keys: ["quayside gallery"]) { $0.documentType = .certificate }
+        fixture.settings.learn(keys: ["quayside gallery"]) { $0.issuer = "Quayside Arts" }
+        fixture.settings.learn(keys: ["northwind arts", "northwind.com"]) { $0.issuer = "Northwind Arts" }
+        fixture.settings.learn(keys: ["harbor point gallery"], label: "Northwind Arts") { $0.issuer = "Northwind Arts" }
+
+        fixture.settings.unlearn(issuer: "Quayside Gallery", keys: ["quayside gallery"])
+        #expect(fixture.settings.learnedIssuer(for: ["quayside gallery"])?.issuer == "Quayside Arts")
+        fixture.settings.unlearn(issuer: "Quayside Arts", keys: ["quayside gallery"])
+        #expect(fixture.settings.learnedIssuer(for: ["quayside gallery"]) == LearnedIssuer(keys: ["quayside gallery"], documentType: .certificate))
+        fixture.settings.unlearn(issuer: "Northwind Arts", keys: ["harbor point gallery"])
+        #expect(fixture.settings.learnedIssuer(for: ["harbor point gallery"]) == nil)
+        #expect(fixture.settings.learnedIssuer(for: ["northwind.com"])?.keys == ["northwind arts", "northwind.com"])
+    }
+
     @Test func aKnownIssuerOnThePageTakesWhatWasLearnedForTheNameTheLayoutToldOnlyWhenItSetsAnIssuer() throws {
         let fixture = try Fixture()
         fixture.settings.learn(keys: ["quayside gallery"]) { $0.documentType = .medical }
