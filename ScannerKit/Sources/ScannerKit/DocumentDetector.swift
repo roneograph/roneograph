@@ -881,10 +881,10 @@ public struct DocumentDetector: Sendable {
                 evidence = .dateLabel
             } else if isInSentence {
                 evidence = .body
-            } else if isPeriodEnd {
-                evidence = .periodEnd
             } else if followsWeekday || words.last.map(DocumentVocabulary.dateLabels.contains) == true {
                 evidence = .dateWord
+            } else if isPeriodEnd {
+                evidence = .periodEnd
             } else {
                 evidence = line.frame.minY < 0.3 ? .header : .body
             }

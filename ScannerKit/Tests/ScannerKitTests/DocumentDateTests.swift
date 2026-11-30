@@ -61,7 +61,15 @@ struct DocumentDateTests {
     }
 
     @Test(arguments: [
-        ["Facture n° 4471 du 08/07/2026", "Période du 01/06/2026 au 30/06/2026"],
+        ["Du 01/01/2026 au 30/06/2026", "03/02/2026"],
+        ["Période du 01/06/2026 au 30/06/2026", "03/02/2026"],
+    ])
+    func keepsTheDateLabelOfAPeriod(texts: [String]) {
+        #expect(dates(texts) == ["2026-06-30", "2026-06-30"])
+    }
+
+    @Test(arguments: [
+        ["Facture n° 4471 du 08/07/2026", "Période : 01/06/2026 au 30/06/2026"],
         ["Rechnung Nr. 4471 vom 08.07.2026", "Leistungszeitraum 01.06.2026 bis 30.06.2026"],
     ])
     func aDateAfterDuOrVomBeatsTheEndOfAPeriod(texts: [String]) {
@@ -101,7 +109,7 @@ struct DocumentDateTests {
     }
 
     @Test(arguments: [
-        ["Jeudi 8 juillet 2026", "Période du 01/06/2026 au 30/06/2026"],
+        ["Jeudi 8 juillet 2026", "Période : 01/06/2026 au 30/06/2026"],
         ["Mittwoch, 8. Juli 2026", "Leistungszeitraum 01.06.2026 bis 30.06.2026"],
     ])
     func aDateAfterAWeekdayBeatsTheEndOfAPeriod(texts: [String]) {
@@ -117,8 +125,8 @@ struct DocumentDateTests {
     }
 
     @Test(arguments: [
-        ["Date d’échéance : 28/07/2026", "Période du 01/06/2026 au 08/07/2026"],
-        ["Date d'échéance : 28/07/2026", "Période du 01/06/2026 au 08/07/2026"],
+        ["Date d’échéance : 28/07/2026", "Période : 01/06/2026 au 08/07/2026"],
+        ["Date d'échéance : 28/07/2026", "Période : 01/06/2026 au 08/07/2026"],
         ["Date d’émission : 08/07/2026", "Date : 01/07/2026"],
     ])
     func readsLabelsWithEitherApostrophe(texts: [String]) {
