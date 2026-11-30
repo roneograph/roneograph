@@ -766,7 +766,7 @@ public struct DocumentDetector: Sendable {
         case dateWord
         /// After "Date", "Le" or a place: "Lyon, le".
         case dateLabel
-        /// After a label naming the date of issue: "Date de facture", "Invoice date".
+        /// After a label naming the date of issue, wherever it is on the line: "Date de facture", "Invoice date".
         case issueLabel
 
         static func < (lhs: Self, rhs: Self) -> Bool {
@@ -821,10 +821,10 @@ public struct DocumentDetector: Sendable {
             }
             let isInSentence = text.distance(from: text.startIndex, to: match.range.lowerBound) > 40
             let evidence: DateEvidence
-            if isInSentence {
-                evidence = .body
-            } else if Self.contains(Self.issueDateLabels, in: label) {
+            if Self.contains(Self.issueDateLabels, in: label) {
                 evidence = .issueLabel
+            } else if isInSentence {
+                evidence = .body
             } else if label == "le" || DocumentVocabulary.dateNouns.contains(label) || Self.placeAndDate.firstMatch(in: label, range: NSRange(label.startIndex..., in: label)) != nil {
                 evidence = .dateLabel
             } else if followsWeekday || words.last.map(DocumentVocabulary.dateLabels.contains) == true {
