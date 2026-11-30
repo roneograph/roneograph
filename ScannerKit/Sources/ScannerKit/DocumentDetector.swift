@@ -868,17 +868,18 @@ public struct DocumentDetector: Sendable {
                 label = Self.trimmed(Substring(words.joined(separator: " ")))
             }
             let isInSentence = text.distance(from: text.startIndex, to: match.range.lowerBound) > 40
+            let isIssueLabel = isInSentence ? Self.starts(with: Self.issueDateLabels, label) : Self.contains(Self.issueDateLabels, in: label)
             let evidence: DateEvidence
             if Self.contains(Self.debitDateLabels, in: label) {
                 evidence = .debit
             } else if words.last.map(DocumentVocabulary.datePrepositions.contains) == true, Self.contains(Self.readerWords, in: label) {
                 evidence = .reference
-            } else if Self.contains(Self.issueDateLabels, in: label) {
+            } else if isIssueLabel {
                 evidence = .issueLabel
-            } else if isInSentence {
-                evidence = .body
             } else if label == "le" || DocumentVocabulary.dateNouns.contains(label) || Self.placeAndDate.firstMatch(in: label, range: NSRange(label.startIndex..., in: label)) != nil {
                 evidence = .dateLabel
+            } else if isInSentence {
+                evidence = .body
             } else if isPeriodEnd {
                 evidence = .periodEnd
             } else if followsWeekday || words.last.map(DocumentVocabulary.dateLabels.contains) == true {
@@ -912,6 +913,12 @@ public struct DocumentDetector: Sendable {
     static func contains(_ phrases: [String], in text: String) -> Bool {
         let text = words(text)
         return phrases.contains { text.contains($0) }
+    }
+
+    /// Whether the text starts with one of the phrases, prepared with `words`: a long line starting so is a field label, not prose.
+    private static func starts(with phrases: [String], _ text: String) -> Bool {
+        let text = words(text)
+        return phrases.contains { text.hasPrefix($0) }
     }
 
     struct DateMatch {

@@ -25,6 +25,23 @@ struct DocumentDateTests {
     }
 
     @Test(arguments: [
+        ["Paris, le 8 juillet 2026", "Nous vous demandons votre accord pour modifier les statuts du fonds en date du 1er juillet 2026"],
+        ["Paris, le 8 juillet 2026", "L'assemblée générale a approuvé la modification des statuts du fonds en date du 1er juillet 2026"],
+        ["Leipzig, den 8. Juli 2026", "Die Satzung des Fonds wurde wie folgt geändert, die neue Fassung ist ausgestellt am 01.07.2026"],
+    ])
+    func anIssueDateLabelFarIntoASentenceLosesToThePlaceAndDate(texts: [String]) {
+        #expect(dates(texts) == ["2026-07-08", "2026-07-08"])
+    }
+
+    @Test(arguments: [
+        ["Fait à Saint-Germain-en-Laye, le mercredi 8 juillet 2026", "Objet : votre demande du 01/07/2026"],
+        ["Fait à Saint-Germain-en-Laye, le mercredi 8 juillet 2026", "Commande passée le 01/07/2026"],
+    ])
+    func aLongPlaceAndDateCountsAsAPlaceAndDate(texts: [String]) {
+        #expect(dates(texts) == ["2026-07-08", "2026-07-08"])
+    }
+
+    @Test(arguments: [
         ["8 juillet 2026", "Objet : votre réclamation du 01/07/2026"],
         ["8. Juli 2026", "Betreff: Ihre Reklamation vom 01.07.2026"],
         ["8 juillet 2026", "Objet : votre courrier en date du 01/07/2026"],
