@@ -18,7 +18,6 @@ struct DocumentDetectorTests {
         print("Holdout:\n\(holdout.table)\n\(holdout.misses.joined(separator: "\n"))")
         #expect(report.misses == [
             "other-fr issuer: got Fête des voisins",
-            "other-fr2 issuer: got Liste des pièces à fournir",
             "other-de issuer: got Speiseplan",
             "other-es issuer: got Horario de clases",
             "other-it issuer: got Gita sociale ai colli",
@@ -398,6 +397,12 @@ struct DocumentDetectorTests {
     @Test func neverFallsBackOnAGenericLegalName() {
         let lines = [line("Lorem ipsum", y: 0.5), line("Société SA au capital de 10 000 € · SIRET 123 456 789 00012", y: 0.94, height: 0.008)]
         #expect(detector.detect(lines: lines).details.issuer == nil)
+    }
+
+    @Test(arguments: ["Patient Report", "Exemplaire adhérent", "Suivi de compte", "N° de ligne", "Départ / Arrivée", "Date"])
+    func neverTakesAHeadingOrALabelAsTheIssuer(text: String) {
+        let lines = [line(text, y: 0.05, height: 0.025), line("Corvane Analytics", y: 0.1), line("Lorem ipsum", y: 0.5)]
+        #expect(detector.detect(lines: lines).details.issuer == "Corvane Analytics")
     }
 
     @Test func neverTakesALineWithoutANameAsTheIssuer() {

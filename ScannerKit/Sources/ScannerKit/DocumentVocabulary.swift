@@ -331,7 +331,7 @@ enum DocumentVocabulary {
     /// The first words of greetings and thanks, which name the reader or nobody: "Bonjour Camille", "Merci de votre visite".
     static let greetings: Set<String> = [
         "hello", "hi", "thank", "thanks", "bonjour", "bonsoir", "merci", "hallo", "danke", "buongiorno", "buonasera", "ciao", "grazie", "hola",
-        "gracias",
+        "gracias", "messieurs",
     ]
 
     /// Words that address the reader or speak for the sender, found in headings and sentences but not in names: "Your account", "Pour nous contacter".
@@ -348,6 +348,17 @@ enum DocumentVocabulary {
         "societa", "restaurant", "ristorante", "restaurante", "brasserie", "cafe", "bar", "hotel", "avocat", "avocats", "lawyers", "attorneys",
         "rechtsanwalt", "rechtsanwalte", "abogados", "avvocati", "cour", "court", "direction", "generale", "general", "service", "services",
         "groupe", "group", "gruppe", "grupo", "gruppo", "agence", "agency", "entreprise", "entreprises",
+    ]
+
+    /// Words of headings, labels and form fields, folded, which names hardly ever contain: "Patient report", "Exemplaire adhérent", "Date".
+    static let headingWords: Set<String> = [
+        "report", "summary", "details", "detail", "notice", "notification", "memorandum", "transaction", "copy", "date", "page", "items",
+        "rapport", "recapitulatif", "bordereau", "exemplaire", "copie", "duplicata", "compte", "comptes", "suivi", "reglement", "statuts",
+        "resolution", "acte", "retrait", "paiement", "versement", "client", "feuillet", "articles", "sortie", "entree", "pompe", "taxe",
+        "convention", "engagement", "liste", "bericht", "zusammenfassung", "ubersicht", "mitteilung", "benachrichtigung", "exemplar", "kopie",
+        "datum", "seite", "idnr", "steuernummer", "informe", "resumen", "detalle", "copia", "fecha", "pagina", "rapporto", "riepilogo",
+        "dettaglio", "notifica", "information", "informations", "comments", "price", "prix", "ref", "reference", "references", "identification",
+        "destinataire", "mouvement", "intracommunautaire",
     ]
 
     /// Countries and regions as printed in addresses, folded.

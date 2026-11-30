@@ -453,7 +453,7 @@ public struct DocumentDetector: Sendable {
             guard inHeader, line.confidence > 0.5 || (line.confidence >= 0.5 && isConfirmed(line, by: evidence)), (3...60).contains(text.count), line.words.count <= 8, Double(letters) >= Double(text.count) * 0.6, digits <= 2,
                   !(text.first?.isNumber ?? false), !text.contains("@"), !text.contains(":"), !text.lowercased().contains("www."), IssuerEvidence.domains(in: text).isEmpty,
                   !line.words.isEmpty else { return false }
-            if startsLikeRecipientOrGreeting(line) || startsWithConnector(line) || addressesTheReader(line) { return false }
+            if startsLikeRecipientOrGreeting(line) || startsWithConnector(line) || addressesTheReader(line) || isHeadingOrLabel(line) { return false }
             let name = issuerName(of: line)
             if isAddress(line) && !page.isLarge(line) || name.isEmpty || isGeneric(name) { return false }
             return !indices.contains { index in
@@ -469,6 +469,14 @@ public struct DocumentDetector: Sendable {
     }
 
     private static let emblems = Set(DocumentVocabulary.emblems.map(letters))
+
+    /// "Patient report", "Suivi de compte", "N° de ligne", "Départ / Arrivée": a heading, a label or column headers.
+    private static func isHeadingOrLabel(_ line: Line) -> Bool {
+        line.tokens.contains { token in
+            let word = token.undottedKey.split(separator: "'", maxSplits: 1).last.map(String.init) ?? ""
+            return DocumentVocabulary.headingWords.contains(word) || token.key.hasPrefix("n°") || token.text == "/"
+        }
+    }
 
     /// "Your account summary", "Pour nous contacter", but not "Clinique Notre Dame".
     private static func addressesTheReader(_ line: Line) -> Bool {
