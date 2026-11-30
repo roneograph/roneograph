@@ -389,6 +389,17 @@ struct DocumentDetectorTests {
         #expect(detector.detect(lines: lines).details.issuer == nil)
     }
 
+    @Test(arguments: [("Bonjour Camille ARNAUD,", 0.025), ("Merci et à bientôt", 0.011)])
+    func neverTakesAGreetingEndingWithACommaOrSetInTheTextAsTheIssuer(text: String, height: Double) {
+        let lines = [line(text, y: 0.1, height: height), line("Lorem ipsum", y: 0.5), line("Dolor sit amet", y: 0.52)]
+        #expect(detector.detect(lines: lines).details.issuer == nil)
+    }
+
+    @Test func takesAShopNamedWithAGreetingSetInLargeLetters() {
+        let lines = [line("CIAO LUMEN", y: 0.03, height: 0.025), line("Coperti 2", y: 0.2), line("Lorem ipsum", y: 0.5)]
+        #expect(detector.detect(lines: lines, aspectRatio: 0.36).details.issuer == "Ciao Lumen")
+    }
+
     @Test(arguments: ["Your Account Summary", "Pour nous contacter", "Votre conseiller", "Ihre Ansprechpartnerin"])
     func neverTakesALineAddressingTheReaderAsTheIssuer(text: String) {
         let lines = [line(text, y: 0.05, height: 0.025), line("Corvane Analytics", y: 0.1), line("Lorem ipsum", y: 0.5)]

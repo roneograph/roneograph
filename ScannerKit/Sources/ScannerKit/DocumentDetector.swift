@@ -484,7 +484,7 @@ public struct DocumentDetector: Sendable {
             guard inHeader, line.confidence > 0.5 || (line.confidence >= 0.5 && isConfirmed(line, by: evidence)), (3...60).contains(text.count), line.words.count <= 8, Double(letters) >= Double(text.count) * 0.6, digits <= 2,
                   !(text.first?.isNumber ?? false), !text.contains("@"), !text.contains(":"), !text.lowercased().contains("www."), IssuerEvidence.domains(in: text).isEmpty,
                   !line.words.isEmpty else { return false }
-            if startsLikeRecipientOrGreeting(line) || startsWithConnector(line) || addressesTheReader(line) || isHeadingOrLabel(line) { return false }
+            if startsLikeRecipient(line) || isGreeting(line, on: page) || startsWithConnector(line) || addressesTheReader(line) || isHeadingOrLabel(line) { return false }
             let name = issuerName(of: line)
             if isAddress(line) && !page.isLarge(line) || name.isEmpty || isGeneric(name) { return false }
             return !indices.contains { index in
@@ -517,12 +517,19 @@ public struct DocumentDetector: Sendable {
         }
     }
 
-    /// "Mme Camille Arnaud", "À l'attention de Camille Arnaud", "Bonjour Camille,", "Merci de votre visite".
-    private static func startsLikeRecipientOrGreeting(_ line: Line) -> Bool {
+    /// "Mme Camille Arnaud", "À l'attention de Camille Arnaud".
+    private static func startsLikeRecipient(_ line: Line) -> Bool {
         let words = line.words.map(\.undottedKey)
         guard let first = words.first else { return false }
-        return DocumentVocabulary.recipientPrefixes.contains(first) || DocumentVocabulary.greetings.contains(first)
+        return DocumentVocabulary.recipientPrefixes.contains(first)
             || (2...3).contains { count in words.count >= count && DocumentVocabulary.recipientPrefixes.contains(words.prefix(count).joined(separator: " ")) }
+    }
+
+    /// "Bonjour Camille,", "Merci et à bientôt": a greeting or thanks set in the text or ending with a comma,
+    /// but not the name of a shop starting with such a word, as "CIAO LUMEN" set in large letters over a receipt.
+    private static func isGreeting(_ line: Line, on page: Page) -> Bool {
+        guard let first = line.words.first, DocumentVocabulary.greetings.contains(first.undottedKey) else { return false }
+        return !page.isLarge(line) || line.text.hasSuffix(",")
     }
 
     /// The lines with an amount printed on their right, as the rows of a receipt or a table: "TOTAL", "Card", "Pain aux noix"; never the issuer.
