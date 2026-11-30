@@ -74,18 +74,20 @@ public struct SuggestedParts: Equatable, Sendable, Codable {
 public struct DetectedDocument: Equatable, Sendable {
     public var details: DocumentDetails
     public var parts: SuggestedParts
-    /// Stable ways to recognize the issuer on the next document: web or email domains, company identifiers, then the folded issuer name.
-    public var issuerKeys: [String]
-    /// Domains and company identifiers only, which tell issuers apart better than names.
-    public var issuerEvidence: [String]
+    /// How to recognize the issuer on the next documents.
+    public var keys: IssuerKeys
     /// The owner the page is addressed to, from its name or address on the page.
     public var owner: RecognizedOwner?
 
-    public init(details: DocumentDetails = .init(), parts: SuggestedParts = .init(), issuerKeys: [String] = [], issuerEvidence: [String] = [], owner: RecognizedOwner? = nil) {
+    public init(details: DocumentDetails = .init(), parts: SuggestedParts = .init(), keys: IssuerKeys = .init(), owner: RecognizedOwner? = nil) {
         self.details = details
         self.parts = parts
-        self.issuerKeys = issuerKeys
-        self.issuerEvidence = issuerEvidence
+        self.keys = keys
         self.owner = owner
     }
+
+    /// Every key read on the page: web or email domains, company identifiers, then the folded issuer names.
+    public var issuerKeys: [String] { keys.all }
+    /// Domains and company identifiers only, which tell issuers apart better than names.
+    public var issuerEvidence: [String] { keys.evidence }
 }

@@ -234,7 +234,7 @@ public final class ScanModel: Identifiable {
         }
         guard var document = read, !isDeleted else { return false }
         scan.read = ReadDocument(details: document.details, parts: document.parts)
-        let learned = settings.learnedIssuer(for: document.issuerKeys, issuer: document.details.issuer)
+        let learned = settings.learnedIssuer(for: document.keys)
         var remembered = Set<RememberedValue>()
         if let issuer = learned?.issuer {
             if issuer != document.details.issuer { remembered.insert(.issuer) }
@@ -248,7 +248,7 @@ public final class ScanModel: Identifiable {
         let names = FileNamer.names(for: document.parts, date: date)
         scan.suggestions = names
         scan.suggestedParts = document.parts
-        scan.issuerKeys = document.issuerKeys
+        scan.issuerKeys = document.keys
         if scan.areDetailsEditedByUser {
             remembered = []
         } else {
@@ -375,13 +375,13 @@ public final class ScanModel: Identifiable {
         scan.isNamedByUser = true
         scan.remembered.remove(.name)
         let pattern = learnedPattern(for: scan.title)
-        settings.learn(keys: scan.issuerKeys, label: scan.details.issuer) { $0.name = pattern }
+        settings.learn(keys: scan.issuerKeys.learned(for: scan.details.issuer), label: scan.details.issuer) { $0.name = pattern }
         applyFileName()
     }
 
     /// Forgets what was remembered for the issuer, and puts back what was read on the page for this scan; the name follows when it was the remembered one or a suggestion.
     public func forget(_ values: Set<RememberedValue>) {
-        settings.forget(values, keys: scan.issuerKeys, label: scan.details.issuer)
+        settings.forget(values, keys: scan.issuerKeys.learned(for: scan.details.issuer), label: scan.details.issuer)
         let restored = values.intersection(scan.remembered)
         guard !restored.isEmpty else { return }
         if restored.contains(.owner) { scan.owner = ScanOwner(id: settings.value.defaultOwnerID, isDefault: true) }
@@ -429,7 +429,12 @@ public final class ScanModel: Identifiable {
     }
 
     /// Whether corrections can be reused for the next documents from the same issuer.
-    public var learnsIssuer: Bool { !scan.issuerKeys.isEmpty }
+    public var learnsIssuer: Bool { learnsCorrections(withIssuer: scan.details.issuer) }
+
+    /// Whether corrections would be reused for the next documents from the same issuer once the scan has this issuer.
+    public func learnsCorrections(withIssuer issuer: String?) -> Bool {
+        !scan.issuerKeys.learned(for: issuer).isEmpty
+    }
 
     /// Changes the details, the issuer and document type named like the ones of the Paperless server they stand for, a changed issuer being typed;
     /// a typed issuer or a new document type is learned for the next document from the same issuer.
@@ -440,11 +445,8 @@ public final class ScanModel: Identifiable {
         let details = namedLikePaperless(details, issuerTolerance: isIssuerTyped ? .cosmetic : .related)
         guard details != old || isIssuerTyped != scan.isIssuerTyped else { return }
         let learnsIssuer = typesIssuer && details.issuer != old.issuer
-        if learnsIssuer, let replaced = old.issuer, knownIssuers.contains(replaced) {
-            scan.issuerKeys.removeAll { PaperlessMatcher.isSameName($0, as: replaced) }
-        }
         if learnsIssuer || details.documentType != old.documentType {
-            settings.learn(keys: scan.issuerKeys, label: details.issuer) { learned in
+            settings.learn(keys: scan.issuerKeys.learned(for: details.issuer), label: details.issuer) { learned in
                 if learnsIssuer { learned.issuer = details.issuer }
                 if details.documentType != old.documentType { learned.documentType = details.documentType }
             }
@@ -504,7 +506,7 @@ public final class ScanModel: Identifiable {
     /// Gives the scan to another owner, renamed with its format; the owner is reused for the next documents from the same issuer.
     public func setOwner(_ id: UUID) {
         guard settings.value.hasOwner(id), id != scan.owner?.id || hasDefaultOwner else { return }
-        settings.learn(keys: scan.issuerKeys, label: scan.details.issuer) { $0.owner = id }
+        settings.learn(keys: scan.issuerKeys.learned(for: scan.details.issuer), label: scan.details.issuer) { $0.owner = id }
         give(to: ScanOwner(id: id))
     }
 

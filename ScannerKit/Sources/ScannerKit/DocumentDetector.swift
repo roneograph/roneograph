@@ -32,24 +32,22 @@ public struct DocumentDetector: Sendable {
             date: date(in: page),
             number: Self.number(in: page, kind: kind)
         )
-        let keys = evidence.keys(for: issuer)
+        let keys = IssuerKeys(
+            evidence: evidence.keys(for: issuer),
+            issuer: issuer,
+            layoutIssuer: detectedIssuer.flatMap { Self.nameKey($0) == issuer.map(Self.nameKey) ? nil : $0 },
+            isKnown: issuer.map(knownIssuers.contains) ?? false
+        )
         return DetectedDocument(
             details: details,
             parts: SuggestedParts(type: type?.word, issuer: type?.isHeading == true ? nil : issuer, number: details.number),
-            issuerKeys: keys + Self.nameKeys(of: [issuer, detectedIssuer]),
-            issuerEvidence: keys,
+            keys: keys,
             owner: match.owner
         )
     }
 
-    /// The folded names, once each: a known issuer found on the page also keeps the key of the name the layout tells, which earlier corrections may be learned for.
-    private static func nameKeys(of names: [String?]) -> [String] {
-        names.compactMap { $0.map(foldedWords) }.reduce(into: []) { keys, key in
-            if !keys.contains(key) { keys.append(key) }
-        }
-    }
-
-    private static func foldedWords(_ text: String) -> String {
+    /// The folded words of an issuer's name, by which what the user corrected for it is found.
+    static func nameKey(_ text: String) -> String {
         folded(text).split(whereSeparator: \.isWhitespace).joined(separator: " ")
     }
 

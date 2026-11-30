@@ -85,7 +85,7 @@ extension ScanModel {
             guard let match = correspondents.match(name, tolerance: name == scan.details.issuer ? scan.issuerTolerance : .cosmetic) else { return "New in Paperless: archiving adds this correspondent." }
             return match.name == name ? "In Paperless." : "In Paperless as \(match.name)."
         }
-        guard learnsIssuer else { return "Who sent the document." }
+        guard learnsCorrections(withIssuer: name.isEmpty ? nil : name) else { return "Who sent the document." }
         return "Read on the page. A new issuer is reused for the next documents from the same issuer, along with the document type."
     }
 

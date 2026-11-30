@@ -143,8 +143,8 @@ public struct Scan: Identifiable, Equatable, Sendable, Codable {
     public var isNamedByUser = false
     public var suggestions: [String] = []
     public var suggestedParts = SuggestedParts()
-    /// How to recognize the issuer on the next document, to reuse what the user corrected.
-    public var issuerKeys: [String] = []
+    /// How the issuer read on the first page is recognized on the next documents, to reuse what the user corrected.
+    public var issuerKeys = IssuerKeys()
     /// Read on the page, remembered per issuer, chosen, or the default owner; nil until the scan has a model, which gives it one.
     public var owner: ScanOwner?
     /// Nil until the first page is read.

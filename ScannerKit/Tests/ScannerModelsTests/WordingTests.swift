@@ -73,7 +73,7 @@ struct WordingTests {
         let fixture = try Fixture()
         var scan = Scan(name: "Invoice Lumen Energy", title: "Invoice Lumen Energy")
         scan.suggestions = ["Invoice Lumen Energy"]
-        scan.issuerKeys = ["lumen-energy.example"]
+        scan.issuerKeys = IssuerKeys(evidence: ["lumen-energy.example"])
         scan.details = DocumentDetails(issuer: "Lumen Energy", date: ISO8601DateFormatter().date(from: "2026-11-12T12:00:00Z"), number: "F-1234")
         let model = ScanModel(scan: scan, processor: fixture.processor, settings: fixture.settings)
         #expect(model.learning(forName: "Invoice Lumen Energy") == nil)

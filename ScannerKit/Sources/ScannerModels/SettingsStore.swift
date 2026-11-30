@@ -113,10 +113,25 @@ public final class SettingsStore {
     /// What the user corrected on the last document recognized by one of these keys; when none is, on the last one whose issuer they set to the same name as `issuer`,
     /// as the same sender may come with another layout, without its web address or read slightly differently.
     public func learnedIssuer(for keys: [String], issuer: String? = nil) -> LearnedIssuer? {
+        index(for: keys, issuer: issuer).map { value.learnedIssuers[$0] }
+    }
+
+    /// What the user corrected for the issuer read on a page. A known issuer shown on the page takes what was learned for the name the layout told
+    /// only when the user set an issuer for it, as what they corrected for that name otherwise belongs to another issuer.
+    public func learnedIssuer(for keys: IssuerKeys) -> LearnedIssuer? {
+        index(for: keys).map { value.learnedIssuers[$0] }
+    }
+
+    private func index(for keys: [String], issuer: String?) -> Int? {
         guard !keys.isEmpty else { return nil }
-        if let learned = value.learnedIssuers.first(where: { $0.keys.contains(where: keys.contains) }) { return learned }
+        if let index = value.learnedIssuers.firstIndex(where: { $0.keys.contains(where: keys.contains) }) { return index }
         guard let issuer else { return nil }
-        return value.learnedIssuers.first { $0.issuer.map { PaperlessMatcher.isSameName($0, as: issuer) } ?? false }
+        return value.learnedIssuers.firstIndex { $0.issuer.map { PaperlessMatcher.isSameName($0, as: issuer) } ?? false }
+    }
+
+    private func index(for keys: IssuerKeys) -> Int? {
+        if let layoutKey = keys.layoutKey, let index = value.learnedIssuers.firstIndex(where: { $0.issuer != nil && $0.keys.contains(layoutKey) }) { return index }
+        return index(for: keys.own, issuer: keys.issuer)
     }
 
     /// Remembers a correction for the next documents from the same issuer, keeping the other corrections made for it.

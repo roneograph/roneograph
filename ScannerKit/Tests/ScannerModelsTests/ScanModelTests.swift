@@ -786,7 +786,7 @@ struct ScanModelTests {
         scan.details = DocumentDetails(documentType: .medical, issuer: "Quick Garage")
         scan.suggestedParts = SuggestedParts(type: "Facture", issuer: "Quick Garage")
         scan.suggestions = ["Facture Quick Garage"]
-        scan.issuerKeys = ["lumen"]
+        scan.issuerKeys = IssuerKeys(issuer: "Lumen")
         scan.remembered = [.name, .documentType, .issuer]
         return scan
     }
@@ -818,7 +818,7 @@ struct ScanModelTests {
         let first = fixture.scanModel()
         first.addPhoto(photo, liveQuad: nil)
         await first.waitUntilIdle()
-        try #require(!first.scan.issuerKeys.isEmpty)
+        try #require(!first.scan.issuerKeys.own.isEmpty)
         let car = try #require(fixture.settings.addDocumentType("Car"))
         first.setDetails(DocumentDetails(documentType: car, issuer: "Quick Garage", date: first.scan.details.date))
 
@@ -834,7 +834,7 @@ struct ScanModelTests {
         let fixture = try Fixture()
         var scan = Scan(name: "Scan", title: "Invoice Lumen")
         scan.suggestions = ["Invoice Lumen", "Invoice 1234"]
-        scan.issuerKeys = ["lumen"]
+        scan.issuerKeys = IssuerKeys(issuer: "Lumen")
         let model = ScanModel(scan: scan, processor: fixture.processor, settings: fixture.settings)
         #expect(model.learnedPattern(for: "Lumen electricity") != nil)
         #expect(model.learnedPattern(for: "Invoice Lumen") == nil)
@@ -933,7 +933,7 @@ struct ScanModelTests {
         let first = fixture.scanModel()
         first.addPhoto(photo, liveQuad: nil)
         await first.waitUntilIdle()
-        fixture.settings.learn(keys: first.scan.issuerKeys) { $0.owner = fixture.settings.value.defaultOwnerID }
+        fixture.settings.learn(keys: first.scan.issuerKeys.own) { $0.owner = fixture.settings.value.defaultOwnerID }
 
         let second = fixture.scanModel()
         second.addPhoto(photo, liveQuad: nil)
@@ -943,10 +943,12 @@ struct ScanModelTests {
     }
 
     /// A scan whose first page reads as these lines from the top, instead of what is on its photo.
-    private func scan(reading texts: [String], in fixture: Fixture) async -> ScanModel {
+    /// `prepare` runs before the page is read.
+    private func scan(reading texts: [String], in fixture: Fixture, prepare: (ScanModel) -> Void = { _ in }) async -> ScanModel {
         let model = fixture.scanModel()
         let lines = textLines(texts)
         model.readDocument = { _, _, owners, knownIssuers in DocumentDetector().detect(lines: lines, owners: owners, knownIssuers: knownIssuers) }
+        prepare(model)
         model.addPhoto(SyntheticPhoto.jpeg(), liveQuad: nil)
         await model.waitUntilIdle()
         return model
@@ -993,7 +995,7 @@ struct ScanModelTests {
         first.rename("Brindlemoor care")
 
         let second = await scan(reading: ["Quayside Gallery", "Brindlemoor", "Monthly statement"], in: fixture)
-        try #require(!second.scan.issuerKeys.contains(where: first.scan.issuerKeys.contains))
+        try #require(!second.scan.issuerKeys.all.contains(where: first.scan.issuerKeys.all.contains))
         #expect(second.scan.details.issuer == "Brindlemoor")
         #expect(second.scan.details.documentType == .medical)
         #expect(second.scan.title == "Brindlemoor care")
@@ -1011,7 +1013,7 @@ struct ScanModelTests {
 
         second.rename("Brindlemoor care")
         #expect(fixture.settings.value.learnedIssuers.count == 1)
-        #expect(fixture.settings.value.learnedIssuers.first?.keys == second.scan.issuerKeys + first.scan.issuerKeys)
+        #expect(fixture.settings.value.learnedIssuers.first?.keys == ["brindlemoor", "harbor point gallery"])
         #expect(fixture.settings.learnedIssuer(for: second.scan.issuerKeys)?.documentType == .medical)
 
         second.forget([.documentType])
@@ -1035,8 +1037,9 @@ struct ScanModelTests {
         details.issuer = "Quayside Gallery"
         second.setDetails(details)
         #expect(fixture.settings.learnedIssuer(for: first.scan.issuerKeys)?.issuer == "Brindlemoor")
-        #expect(fixture.settings.learnedIssuer(for: first.scan.issuerKeys)?.keys == first.scan.issuerKeys)
+        #expect(fixture.settings.learnedIssuer(for: first.scan.issuerKeys)?.keys == ["harbor point gallery"])
         #expect(fixture.settings.learnedIssuer(for: second.scan.issuerKeys)?.issuer == "Quayside Gallery")
+        #expect(fixture.settings.learnedIssuer(for: second.scan.issuerKeys)?.keys == ["quayside gallery"])
         #expect(fixture.settings.value.learnedIssuers.count == 2)
     }
 
@@ -1054,6 +1057,122 @@ struct ScanModelTests {
         let third = await scan(reading: ["Brindlemoor", "Monthly statement"], in: fixture)
         #expect(third.scan.details.issuer == "Brindlemoor")
         #expect(fixture.settings.learnedIssuer(for: second.scan.issuerKeys)?.keys.contains("brindlemoor") == false)
+    }
+
+    /// Brindlemoor becomes a known issuer, corrected over the gallery the layout told on a medical statement.
+    private func correctToBrindlemoor(in fixture: Fixture) async throws {
+        let first = await scan(reading: ["Harbor Point Gallery", "Brindlemoor", "Monthly statement"], in: fixture)
+        try #require(first.scan.details.issuer == "Harbor Point Gallery")
+        var details = first.scan.details
+        details.issuer = "Brindlemoor"
+        details.documentType = .medical
+        first.setDetails(details)
+    }
+
+    enum Edit: CaseIterable {
+        case name, documentType, owner, forget
+    }
+
+    @Test(arguments: Edit.allCases)
+    func editingAPageShowingAKnownIssuerNeverTeachesTheNameTheLayoutTold(edit: Edit) async throws {
+        let fixture = try Fixture()
+        let holding = try #require(fixture.settings.addOwner("Fernwood Holding"))
+        try await correctToBrindlemoor(in: fixture)
+        let second = await scan(reading: ["Quayside Gallery", "Brindlemoor", "Monthly statement"], in: fixture)
+        try #require(second.scan.details.issuer == "Brindlemoor")
+        try #require(second.scan.remembered == [.documentType])
+
+        switch edit {
+        case .name: second.rename("Gallery statement")
+        case .documentType: second.setDetails(DocumentDetails(documentType: .invoice, issuer: second.scan.details.issuer, date: second.scan.details.date))
+        case .owner: second.setOwner(holding.id)
+        case .forget: second.forget([.documentType])
+        }
+        #expect(!fixture.settings.value.learnedIssuers.contains { $0.keys.contains("quayside gallery") })
+
+        let third = await scan(reading: ["Quayside Gallery", "Monthly statement"], in: fixture)
+        #expect(third.scan.details.issuer == "Quayside Gallery")
+        #expect(third.scan.remembered.isEmpty)
+        #expect(third.scan.title != "Gallery statement")
+        #expect(third.hasDefaultOwner)
+
+        let fourth = await scan(reading: ["Harbor Point Gallery", "Monthly statement"], in: fixture)
+        #expect(fourth.scan.details.issuer == "Brindlemoor")
+        #expect(fourth.scan.remembered.contains(.issuer))
+    }
+
+    @Test func aTypeLearnedForTheNameTheLayoutToldIsNotTakenByAKnownIssuerShownOnThePage() async throws {
+        let fixture = try Fixture()
+        try await correctToBrindlemoor(in: fixture)
+        let gallery = await scan(reading: ["Quayside Gallery", "Monthly statement"], in: fixture)
+        gallery.setDetails(DocumentDetails(documentType: .certificate, issuer: gallery.scan.details.issuer, date: gallery.scan.details.date))
+
+        let second = await scan(reading: ["Quayside Gallery", "Brindlemoor", "Monthly statement"], in: fixture)
+        #expect(second.scan.details.issuer == "Brindlemoor")
+        #expect(second.scan.details.documentType == .medical)
+        #expect(second.scan.remembered == [.documentType])
+
+        let third = await scan(reading: ["Quayside Gallery", "Monthly statement"], in: fixture)
+        #expect(third.scan.details.documentType == .certificate)
+    }
+
+    @Test func anIssuerTypedOverAKnownOneTakesNeitherItsNameNorItsDomain() async throws {
+        let fixture = try Fixture()
+        try await correctToBrindlemoor(in: fixture)
+        let page = ["Brindlemoor", "Monthly statement", "www.brindlemoor.com"]
+        let second = await scan(reading: page, in: fixture)
+        try #require(second.scan.details.issuer == "Brindlemoor")
+        try #require(second.scan.issuerKeys.evidence == ["brindlemoor.com"])
+        #expect(second.learnsIssuer)
+        #expect(!second.learnsCorrections(withIssuer: "Quayside Gallery"))
+        #expect(second.issuerFooter(for: "Quayside Gallery") == "Who sent the document.")
+
+        second.setDetail(\.issuer, to: "Quayside Gallery")
+        second.rename("Gallery statement")
+        #expect(!second.learnsIssuer)
+        #expect(fixture.settings.value.learnedIssuers.count == 1)
+
+        let third = await scan(reading: page, in: fixture)
+        #expect(third.scan.details.issuer == "Brindlemoor")
+        #expect(third.scan.remembered == [.documentType])
+        #expect(third.scan.title != "Gallery statement")
+    }
+
+    @Test func anIssuerTypedOverAKnownOneTakesTheNameTheLayoutToldAndOnlyItsOwnDomain() async throws {
+        let fixture = try Fixture()
+        try await correctToBrindlemoor(in: fixture)
+        let second = await scan(reading: ["Quayside Gallery", "Brindlemoor", "www.quaysidegallery.com · www.brindlemoor.com"], in: fixture)
+        try #require(second.scan.details.issuer == "Brindlemoor")
+        try #require(Set(second.scan.issuerKeys.evidence) == ["quaysidegallery.com", "brindlemoor.com"])
+
+        second.setDetail(\.issuer, to: "Quayside Gallery")
+        #expect(fixture.settings.learnedIssuer(for: ["quayside gallery"]) == LearnedIssuer(keys: ["quayside gallery", "quaysidegallery.com"], label: "Quayside Gallery", issuer: "Quayside Gallery"))
+
+        let third = await scan(reading: ["Brindlemoor", "Monthly statement", "www.brindlemoor.com"], in: fixture)
+        #expect(third.scan.details.issuer == "Brindlemoor")
+        let fourth = await scan(reading: ["Northwind Arts", "Monthly statement", "www.quaysidegallery.com"], in: fixture)
+        #expect(fourth.scan.details.issuer == "Quayside Gallery")
+    }
+
+    @Test func restoringTheKnownIssuerReadLearnsForItAgain() async throws {
+        let fixture = try Fixture()
+        try await correctToBrindlemoor(in: fixture)
+        let page = ["Brindlemoor", "Monthly statement", "www.brindlemoor.com"]
+        let second = await scan(reading: page, in: fixture)
+        let read = second.scan.issuerKeys
+        second.setDetail(\.issuer, to: "Quayside Gallery")
+        try #require(!second.learnsIssuer)
+
+        second.setDetail(\.issuer, to: "Brindlemoor")
+        #expect(second.scan.issuerKeys == read)
+        #expect(second.learnsIssuer)
+        #expect(second.issuerFooter(for: "Brindlemoor") != "Who sent the document.")
+        second.rename("Brindlemoor statement")
+
+        let third = await scan(reading: page, in: fixture)
+        #expect(third.scan.details.issuer == "Brindlemoor")
+        #expect(third.scan.title == "Brindlemoor statement")
+        #expect(fixture.settings.learnedIssuer(for: ["brindlemoor.com"])?.issuer == "Brindlemoor")
     }
 
     @Test func anOwnerNamedOnThePageWinsOverTheOneRememberedForTheIssuer() async throws {
@@ -1141,7 +1260,7 @@ struct ScanModelTests {
     @Test func editingOnlyTheDateLearnsNothing() async throws {
         let fixture = try Fixture()
         var scan = Scan(name: "Scan")
-        scan.issuerKeys = ["lumen"]
+        scan.issuerKeys = IssuerKeys(issuer: "Lumen")
         let model = ScanModel(scan: scan, processor: fixture.processor, settings: fixture.settings)
         model.setDetails(DocumentDetails(date: .now))
         #expect(fixture.settings.value.learnedIssuers.isEmpty)

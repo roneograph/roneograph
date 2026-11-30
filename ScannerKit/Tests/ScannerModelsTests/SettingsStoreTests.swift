@@ -77,6 +77,20 @@ struct SettingsStoreTests {
         #expect(fixture.settings.value.learnedIssuers.first?.documentType == nil)
     }
 
+    @Test func aKnownIssuerOnThePageTakesWhatWasLearnedForTheNameTheLayoutToldOnlyWhenItSetsAnIssuer() throws {
+        let fixture = try Fixture()
+        fixture.settings.learn(keys: ["quayside gallery"]) { $0.documentType = .medical }
+        let page = IssuerKeys(issuer: "Brindlemoor", layoutIssuer: "Quayside Gallery", isKnown: true)
+        #expect(fixture.settings.learnedIssuer(for: page) == nil)
+        #expect(fixture.settings.learnedIssuer(for: IssuerKeys(issuer: "Quayside Gallery"))?.documentType == .medical)
+
+        fixture.settings.learn(keys: ["brindlemoor"]) { $0.documentType = .invoice }
+        #expect(fixture.settings.learnedIssuer(for: page)?.documentType == .invoice)
+
+        fixture.settings.learn(keys: ["quayside gallery"]) { $0.issuer = "Quayside Arts" }
+        #expect(fixture.settings.learnedIssuer(for: page) == LearnedIssuer(keys: ["quayside gallery"], issuer: "Quayside Arts", documentType: .medical))
+    }
+
     @Test func forgetsAnIssuerWhenNothingIsLeftToReuse() throws {
         let fixture = try Fixture()
         fixture.settings.learn(keys: ["lumen"]) { $0.name = NamePattern(name: "Lumen bill", details: .init(), date: .now) }
