@@ -484,7 +484,8 @@ public struct DocumentDetector: Sendable {
             guard inHeader, line.confidence > 0.5 || (line.confidence >= 0.5 && isConfirmed(line, by: evidence)), (3...60).contains(text.count), line.words.count <= 8, Double(letters) >= Double(text.count) * 0.6, digits <= 2,
                   !(text.first?.isNumber ?? false), !text.contains("@"), !text.contains(":"), !text.lowercased().contains("www."), IssuerEvidence.domains(in: text).isEmpty,
                   !line.words.isEmpty else { return false }
-            if startsLikeRecipient(line) || isGreeting(line, on: page) || startsWithConnector(line) || addressesTheReader(line) || isHeadingOrLabel(line) { return false }
+            if startsLikeRecipient(line) || isGreeting(line, on: page) || startsWithConnector(line) || addressesTheReader(line) { return false }
+            if isHeadingOrLabel(line) && !isCompanyName(line, evidence: evidence) { return false }
             let name = issuerName(of: line)
             if isAddress(line) && !page.isLarge(line) || name.isEmpty || isGeneric(name) { return false }
             return !indices.contains { index in
@@ -502,11 +503,17 @@ public struct DocumentDetector: Sendable {
     private static let emblems = Set(DocumentVocabulary.emblems.map(letters))
 
     /// "Patient report", "Suivi de compte", "N° de ligne", "Départ / Arrivée": a heading, a label or column headers.
+    /// A heading starts or ends with the word that tells what it is; inside a name, as in "Corvane Price Solicitors", such a word is only a name.
     private static func isHeadingOrLabel(_ line: Line) -> Bool {
-        line.tokens.contains { token in
-            let word = token.undottedKey.split(separator: "'", maxSplits: 1).last.map(String.init) ?? ""
-            return DocumentVocabulary.headingWords.contains(word) || token.key.hasPrefix("n°") || token.text == "/"
-        }
+        if line.tokens.contains(where: { $0.key.hasPrefix("n°") || $0.text == "/" }) { return true }
+        let words = line.words.map { $0.undottedKey.split(separator: "'", maxSplits: 1).last.map(String.init) ?? "" }
+        return [words.first, words.last].contains { $0.map(DocumentVocabulary.headingWords.contains) == true }
+    }
+
+    /// Whether the page gives the line as the name of a company, followed by a legal form there or elsewhere: "Page & Fils SARL".
+    private static func isCompanyName(_ line: Line, evidence: IssuerEvidence) -> Bool {
+        let name = letters(issuerName(of: line))
+        return evidence.legalNames.contains { letters($0.name) == name }
     }
 
     /// "Your account summary", "Pour nous contacter", but not "Clinique Notre Dame".

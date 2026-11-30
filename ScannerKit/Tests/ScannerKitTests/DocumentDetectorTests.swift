@@ -433,10 +433,26 @@ struct DocumentDetectorTests {
         #expect(detector.detect(lines: lines).details.issuer == nil)
     }
 
-    @Test(arguments: ["Patient Report", "Exemplaire adhérent", "Suivi de compte", "N° de ligne", "Départ / Arrivée", "Date"])
+    @Test(arguments: ["Patient Report", "Exemplaire adhérent", "Suivi de compte", "N° de ligne", "Départ / Arrivée", "Date", "Note d'information"])
     func neverTakesAHeadingOrALabelAsTheIssuer(text: String) {
         let lines = [line(text, y: 0.05, height: 0.025), line("Corvane Analytics", y: 0.1), line("Lorem ipsum", y: 0.5)]
         #expect(detector.detect(lines: lines).details.issuer == "Corvane Analytics")
+    }
+
+    @Test func takesANameWithAWordOfHeadingsInside() {
+        let lines = [line("Corvane Price Solicitors", y: 0.05, height: 0.025), line("Northwind Analytics", y: 0.1), line("Lorem ipsum", y: 0.5)]
+        #expect(detector.detect(lines: lines).details.issuer == "Corvane Price Solicitors")
+    }
+
+    @Test(arguments: ["Page & Fils SARL", "Page & Fils"])
+    func takesACompanyNameStartingWithAWordOfHeadings(text: String) {
+        let lines = [
+            line("Northwind Suites", y: 0.02, height: 0.03),
+            line(text, y: 0.06, height: 0.02),
+            line("Lorem ipsum", y: 0.5),
+            line("Page & Fils SARL au capital de 10 000 €", y: 0.95, height: 0.008),
+        ]
+        #expect(detector.detect(lines: lines).details.issuer == "Page & Fils")
     }
 
     @Test func neverTakesTheNamesUnderARecipientPrefixAsTheIssuer() {
