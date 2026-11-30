@@ -516,6 +516,40 @@ struct DocumentDetectorTests {
         #expect(iso(detector.detect(lines: lines).details.date) == "2026-03-14")
     }
 
+    @Test(arguments: [
+        ["Facture n° 4471 du 08/07/2026", "Montant prélevé le 16/07/2026"],
+        ["Appel de fonds en date du 08/07/2026", "À verser au plus tard le: 28/07/2026"],
+        ["Date: 08/07/2026", "Next scheduled reading date: 05/08/2026"],
+        ["Contrat", "Date d'effet : 01/09/2026", "Le 08/07/2026"],
+        ["Version 5.17.16", "Jeudi 8 juillet 2026"],
+        ["Ticket 2026-02-1-183", "08-07-2026 21:02:42"],
+        ["Paris, le mercredi 8 juillet 2026", "Merci de virer les fonds pour le mercredi 22 juillet 2026 au plus tard sur le compte"],
+    ])
+    func prefersTheIssueDateOverDebitDueAndOtherDates(texts: [String]) {
+        let lines = texts.enumerated().map { line($1, y: 0.4 + Double($0) * 0.03) }
+        #expect(iso(detector.detect(lines: lines).details.date) == "2026-07-08")
+    }
+
+    @Test(arguments: ["08/07/2026, 21:33", "08-JUL-2026 10:30", "08- JUL-2026"])
+    func readsMoreDateForms(text: String) {
+        #expect(iso(detector.detect(lines: [line(text, y: 0.5)]).details.date) == "2026-07-08")
+    }
+
+    @Test func readsDottedDatesDayFirstEvenMonthFirst() {
+        #expect(DocumentDetector(monthFirst: true).detect(lines: [line("5.17.16", y: 0.5)]).details.date == nil)
+        #expect(iso(DocumentDetector(monthFirst: true).detect(lines: [line("08.07.2026", y: 0.5)]).details.date) == "2026-07-08")
+    }
+
+    @Test func readsTheDateUnderADateColumnHeader() {
+        let lines = [
+            TextLine(text: "Date", frame: CGRect(x: 0.1, y: 0.27, width: 0.05, height: 0.012)),
+            TextLine(text: "A-1042", frame: CGRect(x: 0.02, y: 0.29, width: 0.06, height: 0.012)),
+            TextLine(text: "08/07/2026", frame: CGRect(x: 0.09, y: 0.29, width: 0.08, height: 0.012)),
+            line("Le 22/07/2026, facture finale pour un montant de 1 162,80 €", y: 0.8),
+        ]
+        #expect(iso(detector.detect(lines: lines).details.date) == "2026-07-08")
+    }
+
     @Test func usesTheEndOfThePeriodOfAStatement() {
         let lines = [line("Relevé de compte du 01/02/2026 au 28/02/2026", y: 0.25), line("05/02/2026 Prélèvement", y: 0.5)]
         #expect(iso(detector.detect(lines: lines).details.date) == "2026-02-28")

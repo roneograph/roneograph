@@ -137,6 +137,14 @@ public struct DocumentDetector: Sendable {
             }
         }
 
+        /// The line right over another one and across it, as the header of a column.
+        func line(over line: Line) -> Line? {
+            lines.last { other in
+                other.frame.maxY < line.frame.midY && line.frame.minY - other.frame.maxY < other.frame.height * 1.5
+                    && other.frame.minX < line.frame.maxX && other.frame.maxX > line.frame.minX
+            }
+        }
+
         func isLarge(_ line: Line) -> Bool {
             line.frame.height >= bodyHeight * 1.4
         }
@@ -682,16 +690,27 @@ public struct DocumentDetector: Sendable {
             if let next, DocumentVocabulary.periodEnds.contains(next) { return nil }
 
             var label = Self.trimmed(text[text.startIndex..<(isPeriodEnd ? matches[0].range.lowerBound : match.range.lowerBound)])
-            if label.isEmpty, let neighbor = page.neighbor(of: line, toTheRight: false) {
+            if label.isEmpty, let header = page.line(over: line).map({ Self.trimmed(Substring($0.folded)) }), DocumentVocabulary.dateNouns.contains(header) {
+                label = header
+            } else if label.isEmpty, let neighbor = page.neighbor(of: line, toTheRight: false) {
                 label = Self.trimmed(Substring(neighbor.folded))
             }
             if Self.contains(Self.otherDateLabels, in: label) { return nil }
+            var words = label.split(separator: " ").map(String.init)
+            let followsWeekday = words.last.map(DocumentVocabulary.weekdays.contains) == true
+            if followsWeekday {
+                words.removeLast()
+                label = Self.trimmed(Substring(words.joined(separator: " ")))
+            }
+            let isInSentence = text.distance(from: text.startIndex, to: match.range.lowerBound) > 40
             let score: Int
-            if Self.contains(Self.issueDateLabels, in: label) {
+            if isInSentence {
+                score = 30
+            } else if Self.contains(Self.issueDateLabels, in: label) {
                 score = 100
-            } else if label == "le" || Self.placeAndDate.firstMatch(in: label, range: NSRange(label.startIndex..., in: label)) != nil {
+            } else if label == "le" || DocumentVocabulary.dateNouns.contains(label) || Self.placeAndDate.firstMatch(in: label, range: NSRange(label.startIndex..., in: label)) != nil {
                 score = 90
-            } else if let last = label.split(separator: " ").last, DocumentVocabulary.dateLabels.contains(String(last)) {
+            } else if followsWeekday || words.last.map(DocumentVocabulary.dateLabels.contains) == true {
                 score = 80
             } else if isPeriodEnd {
                 score = 50
@@ -702,7 +721,7 @@ public struct DocumentDetector: Sendable {
         }
     }
 
-    /// "Lyon, le", "Leipzig, den", "En Madrid, a", "Bologna,"; a plain "Le" before the date counts as much.
+    /// "Lyon, le", "Leipzig, den", "En Madrid, a", "Bologna,"; a plain "Le" or "Date" before the date counts as much.
     private static let placeAndDate = try! NSRegularExpression(pattern: #"^(fait a |en )?[\p{L}' \-]{2,30}, ?(le|den|a|li|il)?$"#)
     private static let postcode = try! NSRegularExpression(pattern: #"\b[A-Z]{1,2}\d[A-Z\d]? ?\d[A-Z]{2}\b"#)
 
@@ -712,7 +731,7 @@ public struct DocumentDetector: Sendable {
     }
 
     private static func words(_ text: String) -> String {
-        " " + text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).split(whereSeparator: { !$0.isLetter && !$0.isNumber && !"'()".contains($0) }).joined(separator: " ") + " "
+        " " + text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).split(whereSeparator: { !$0.isLetter && !$0.isNumber && !"()".contains($0) }).joined(separator: " ") + " "
     }
 
     private static let issueDateLabels = DocumentVocabulary.issueDateLabels.map(words)
@@ -730,12 +749,12 @@ public struct DocumentDetector: Sendable {
     }
 
     // Captures are [0-9], not \d: \d also matches digits such as ２ or ٢ that Int() cannot parse.
-    private static let isoDate = try! NSRegularExpression(pattern: #"(?<!\d)([0-9]{4})[\-/.]([0-9]{1,2})[\-/.]([0-9]{1,2})(?!\d)"#)
-    private static let numericDate = try! NSRegularExpression(pattern: #"(?<![\d.,])([0-9]{1,2})([/.\-])([0-9]{1,2})[/.\-]([0-9]{4}|[0-9]{2})(?![\d,]|\.\d)"#)
-    private static let dayMonthDate = try! NSRegularExpression(pattern: #"(?<!\d)([0-9]{1,2})(?:er|st|nd|rd|th|º|°)?\.?\s+(?:de\s+)?(\p{L}+)\.?,?\s+(?:de\s+|del\s+)?([0-9]{4})(?!\d)"#)
+    private static let isoDate = try! NSRegularExpression(pattern: #"(?<!\d)([0-9]{4})[\-/.]([0-9]{1,2})[\-/.]([0-9]{1,2})(?!\d|[\-/.]\d)"#)
+    private static let numericDate = try! NSRegularExpression(pattern: #"(?<![\d.,])([0-9]{1,2})([/.\-])([0-9]{1,2})[/.\-]([0-9]{4}|[0-9]{2})(?!\d|[.,]\d)"#)
+    private static let dayMonthDate = try! NSRegularExpression(pattern: #"(?<!\d)([0-9]{1,2})(?:er|st|nd|rd|th|º|°)?\.?(?:\s+|\s*-\s*)(?:de\s+)?(\p{L}+)\.?,?(?:\s+|\s*-\s*)(?:de\s+|del\s+)?([0-9]{4})(?!\d)"#)
     private static let monthDayDate = try! NSRegularExpression(pattern: #"\b(\p{L}+)\.?\s+([0-9]{1,2})(?:st|nd|rd|th)?,?\s+([0-9]{4})(?!\d)"#)
 
-    /// Every date written on the folded text, in order: 2026-03-14, 14/03/2026, 14.03.26, 14 mars 2026, March 14, 2026, 14 de marzo de 2026.
+    /// Every date written on the folded text, in order: 2026-03-14, 14/03/2026, 14.03.26 (always day first), 14 mars 2026, 14-MAR-2026, March 14, 2026, 14 de marzo de 2026.
     static func dateMatches(in text: String, monthFirst: Bool, timeZone: TimeZone) -> [DateMatch] {
         guard text.count(where: \.isNumber) >= 4 else { return [] }
         var calendar = Calendar(identifier: .gregorian)
@@ -757,7 +776,7 @@ public struct DocumentDetector: Sendable {
                 guard groups[1] != "-" else { return nil }
                 year += 2000
             }
-            let (day, month) = a > 12 ? (a, b) : b > 12 ? (b, a) : monthFirst ? (b, a) : (a, b)
+            let (day, month) = groups[1] == "." || a > 12 ? (a, b) : b > 12 || monthFirst ? (b, a) : (a, b)
             return date(year, month, day, in: calendar)
         }
         each(dayMonthDate) { groups in DocumentVocabulary.months[groups[1]].flatMap { date(Int(groups[2])!, $0, Int(groups[0])!, in: calendar) } }

@@ -256,14 +256,26 @@ enum DocumentVocabulary {
     static let issueDateLabels = [
         "date de facture", "date de facturation", "date d'émission", "date d'établissement", "date d'édition", "date du devis", "émis le", "émise le",
         "édité le", "fait le", "date de paiement", "invoice date", "date of issue", "issue date", "issued on", "date issued", "statement date",
-        "report date", "pay date", "payment date", "made on", "dated", "rechnungsdatum", "ausgestellt am", "erstellt am", "ausstellungsdatum",
+        "report date", "pay date", "payment date", "made on", "dated", "date prepared", "en date du", "rechnungsdatum", "ausgestellt am", "erstellt am", "ausstellungsdatum",
         "belegdatum", "festgestellt am", "auszahlung am", "fecha de emisión", "fecha de expedición", "fecha factura", "fecha de factura",
         "fecha de pago", "data fattura", "data di emissione", "data emissione", "data referto", "data documento", "data pagamento",
     ]
 
-    static let dateLabels = ["date", "datum", "fecha", "data", "le", "den", "del"]
+    static let dateNouns = ["date", "datum", "fecha", "data"]
 
-    /// Words before a date that make it something else than the date of the document: due, validity, birth, start or delivery dates.
+    /// Words right before a date that make it likely the date of the document: "Date", "Le", "Facture du".
+    static let dateLabels = dateNouns + ["le", "den", "del", "du", "vom"]
+
+    /// Days of the week, folded, which a date often follows: "Jeudi 9 mars 2026".
+    static let weekdays: Set<String> = [
+        "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "mon", "tue", "wed", "thu", "fri", "sat", "sun",
+        "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche",
+        "montag", "dienstag", "mittwoch", "donnerstag", "freitag", "samstag", "sonntag",
+        "lunes", "martes", "miercoles", "jueves", "viernes", "sabado", "domingo",
+        "lunedi", "martedi", "mercoledi", "giovedi", "venerdi", "sabato", "domenica",
+    ]
+
+    /// Words before a date that make it something else than the date of the document: due, validity, birth, start, delivery, debit or next dates.
     static let otherDateLabels = [
         "échéance", "due", "payable", "pay by", "à payer avant", "limite", "zahlbar", "fällig", "vencimiento", "plazo", "scadenza", "scade", "entro",
         "valable", "validité", "valid", "expiry", "expire", "expires", "expiration", "gültig", "validez", "válido", "valido", "validità",
@@ -271,7 +283,9 @@ enum DocumentVocabulary {
         "nato", "nata", "nascita", "effet", "effective", "commencement", "start", "begins", "beginn", "mietbeginn", "versicherungsbeginn",
         "einzugsdatum", "efecto", "vigor", "decorrenza", "attivazione", "à compter", "à partir", "a partir", "seit", "ab dem", "desde",
         "livraison", "delivery", "lieferdatum", "entrega", "consegna", "collected", "jusqu'au", "until", "hasta", "fino al", "bis",
-        "déposé le", "posted", "aufgegeben am", "imbucato",
+        "déposé le", "posted", "aufgegeben am", "imbucato", "au plus tard", "at the latest", "no later than", "spätestens",
+        "prélevé", "prélevée", "prélèvement", "débité", "debited", "abgebucht", "buchen", "addebito", "addebitato",
+        "next", "prochain", "prochaine", "nächste", "nächster",
     ]
 
     /// Words between the two dates of a period.
