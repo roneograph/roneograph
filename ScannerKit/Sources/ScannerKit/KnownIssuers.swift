@@ -40,6 +40,10 @@ public struct KnownIssuers: Sendable {
 
     public var isEmpty: Bool { names.isEmpty }
 
+    public func contains(_ name: String) -> Bool {
+        names[PaperlessMatcher.words(name).joined()] != nil
+    }
+
     /// The known name the page shows best, unless another one is shown as well; otherwise `detected`.
     func issuer(on page: DocumentDetector.Page, detected: String?) -> String? {
         guard !names.isEmpty else { return detected }

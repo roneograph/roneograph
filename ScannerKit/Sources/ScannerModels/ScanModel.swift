@@ -440,6 +440,9 @@ public final class ScanModel: Identifiable {
         let details = namedLikePaperless(details, issuerTolerance: isIssuerTyped ? .cosmetic : .related)
         guard details != old || isIssuerTyped != scan.isIssuerTyped else { return }
         let learnsIssuer = typesIssuer && details.issuer != old.issuer
+        if learnsIssuer, let replaced = old.issuer, knownIssuers.contains(replaced) {
+            scan.issuerKeys.removeAll { PaperlessMatcher.isSameName($0, as: replaced) }
+        }
         if learnsIssuer || details.documentType != old.documentType {
             settings.learn(keys: scan.issuerKeys, label: details.issuer) { learned in
                 if learnsIssuer { learned.issuer = details.issuer }

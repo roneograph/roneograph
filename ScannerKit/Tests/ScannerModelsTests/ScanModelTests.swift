@@ -1040,6 +1040,22 @@ struct ScanModelTests {
         #expect(fixture.settings.value.learnedIssuers.count == 2)
     }
 
+    @Test func anIssuerTypedOverAKnownOneNeverTakesTheNextDocumentsOfTheKnownOne() async throws {
+        let fixture = try Fixture()
+        let first = await scan(reading: ["Harbor Point Gallery", "Brindlemoor", "Monthly statement"], in: fixture)
+        var details = first.scan.details
+        details.issuer = "Brindlemoor"
+        first.setDetails(details)
+        let second = await scan(reading: ["Quayside Gallery", "Brindlemoor", "Monthly statement"], in: fixture)
+        details = second.scan.details
+        details.issuer = "Quayside Gallery"
+        second.setDetails(details)
+
+        let third = await scan(reading: ["Brindlemoor", "Monthly statement"], in: fixture)
+        #expect(third.scan.details.issuer == "Brindlemoor")
+        #expect(fixture.settings.learnedIssuer(for: second.scan.issuerKeys)?.keys.contains("brindlemoor") == false)
+    }
+
     @Test func anOwnerNamedOnThePageWinsOverTheOneRememberedForTheIssuer() async throws {
         let fixture = try Fixture()
         let holding = try #require(fixture.settings.addOwner("Fernwood Holding"))
