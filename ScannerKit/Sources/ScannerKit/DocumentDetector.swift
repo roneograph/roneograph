@@ -16,14 +16,16 @@ public struct DocumentDetector: Sendable {
 
     /// `owners` tells the owner the page is addressed to; the lines with an owner's name or address are never taken as the issuer.
     /// `aspectRatio` is the width over the height of the page, when known: narrow pages are often receipts.
-    public func detect(lines: [TextLine], owners: OwnerMatcher = OwnerMatcher(), aspectRatio: CGFloat? = nil) -> DetectedDocument {
+    /// `knownIssuers` are the names of issuers the user already has; one the page clearly shows is its issuer.
+    public func detect(lines: [TextLine], owners: OwnerMatcher = OwnerMatcher(), aspectRatio: CGFloat? = nil, knownIssuers: KnownIssuers = KnownIssuers()) -> DetectedDocument {
         let match = owners.match(lines)
         let page = Page(lines: lines, ownerLines: match.ownerLines)
         let kind = Self.kind(of: page, aspectRatio: aspectRatio)
         let type = Self.type(in: page, kind: kind)
         let evidence = IssuerEvidence(page: page)
         let candidates = Self.issuerCandidates(in: page, clues: kind.clues, evidence: evidence)
-        let issuer = Self.issuer(among: candidates, page: page, evidence: evidence)
+        let detectedIssuer = Self.issuer(among: candidates, page: page, evidence: evidence)
+        let issuer = knownIssuers.issuer(on: page, detected: detectedIssuer)
         let details = DocumentDetails(
             documentType: kind.documentType,
             issuer: issuer,
@@ -34,10 +36,17 @@ public struct DocumentDetector: Sendable {
         return DetectedDocument(
             details: details,
             parts: SuggestedParts(type: type?.word, issuer: type?.isHeading == true ? nil : issuer, number: details.number),
-            issuerKeys: keys + (issuer.map { [Self.foldedWords($0)] } ?? []),
+            issuerKeys: keys + Self.nameKeys(of: [issuer, detectedIssuer]),
             issuerEvidence: keys,
             owner: match.owner
         )
+    }
+
+    /// The folded names, once each: a known issuer found on the page also keeps the key of the name the layout tells, which earlier corrections may be learned for.
+    private static func nameKeys(of names: [String?]) -> [String] {
+        names.compactMap { $0.map(foldedWords) }.reduce(into: []) { keys, key in
+            if !keys.contains(key) { keys.append(key) }
+        }
     }
 
     private static func foldedWords(_ text: String) -> String {

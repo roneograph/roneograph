@@ -639,6 +639,66 @@ struct DocumentDetectorTests {
         date.map { FileNamer.isoDate($0) }
     }
 
+    // MARK: Known issuers
+
+    /// A page whose most prominent line is not its issuer.
+    private func statement(with lines: [TextLine]) -> [TextLine] {
+        [line("Harbor Point Plaza", y: 0.03, height: 0.02), line("Monthly statement", y: 0.24), line("Lorem ipsum dolor sit amet", y: 0.5)] + lines
+    }
+
+    @Test(arguments: [("BRINDLEMOOR", "Brindlemoor"), ("BRINDLEMOOR PARIS 18", "Brindlemoor"), ("Brindle Moor", "Brindlemoor")])
+    func takesAKnownIssuerShownInTheHeader(text: String, issuer: String) {
+        let lines = statement(with: [line(text, y: 0.08)])
+        #expect(detector.detect(lines: lines).details.issuer == "Harbor Point Plaza")
+        let detected = detector.detect(lines: lines, knownIssuers: KnownIssuers(["Lumen", issuer]))
+        #expect(detected.details.issuer == issuer)
+        #expect(detected.issuerKeys == [issuer.lowercased(), "harbor point plaza"])
+    }
+
+    @Test func takesAKnownIssuerFollowedByALegalFormAnywhere() {
+        let lines = statement(with: [line("Brindlemoor Labs SAS au capital de 10 000 € - RCS Lyon", y: 0.95)])
+        #expect(detector.detect(lines: lines, knownIssuers: KnownIssuers(["Brindlemoor Labs"])).details.issuer == "Brindlemoor Labs")
+    }
+
+    @Test(arguments: [
+        TextLine(text: "Payable to Harvest by bank transfer", frame: CGRect(x: 0.1, y: 0.2, width: 0.5, height: 0.011)),
+        TextLine(text: "Harvest juice and croissant", frame: CGRect(x: 0.1, y: 0.5, width: 0.5, height: 0.011)),
+        TextLine(text: "HARVEST", frame: CGRect(x: 0.1, y: 0.6, width: 0.2, height: 0.011)),
+        TextLine(text: "Bank: Harvest Paris", frame: CGRect(x: 0.1, y: 0.1, width: 0.5, height: 0.011)),
+        TextLine(text: "Harvest", frame: CGRect(x: 0.6, y: 0.18, width: 0.3, height: 0.011)),
+    ])
+    func ignoresAKnownIssuerOnlyMentioned(mention: TextLine) {
+        let lines = statement(with: [mention])
+        #expect(detector.detect(lines: lines, knownIssuers: KnownIssuers(["Harvest"])).details.issuer == "Harbor Point Plaza")
+    }
+
+    @Test func ignoresKnownNamesTooShortOrGenericToTellApart() {
+        let lines = statement(with: [line("QX", y: 0.08), line("Group", y: 0.11)])
+        #expect(detector.detect(lines: lines, knownIssuers: KnownIssuers(["QX", "Group"])).details.issuer == "Harbor Point Plaza")
+    }
+
+    @Test func prefersTheWidestKnownName() {
+        let lines = statement(with: [line("BRINDLEMOOR LABS", y: 0.08)])
+        #expect(detector.detect(lines: lines, knownIssuers: KnownIssuers(["Brindlemoor", "Brindlemoor Labs"])).details.issuer == "Brindlemoor Labs")
+    }
+
+    @Test func prefersTheBestShownKnownName() {
+        let lines = statement(with: [line("QUILLFEATHER", y: 0.08), line("Brindlemoor SAS au capital de 10 000 €", y: 0.95)])
+        #expect(detector.detect(lines: lines, knownIssuers: KnownIssuers(["Brindlemoor", "Quillfeather"])).details.issuer == "Quillfeather")
+    }
+
+    @Test func keepsTheDetectedIssuerWhenKnownNamesAreShownAlike() {
+        let lines = statement(with: [line("QUILLFEATHER", y: 0.08), line("BRINDLEMOOR", y: 0.11)])
+        #expect(detector.detect(lines: lines, knownIssuers: KnownIssuers(["Brindlemoor", "Quillfeather"])).details.issuer == "Harbor Point Plaza")
+    }
+
+    @Test func neverTakesAnOwnerAsAKnownIssuer() {
+        let owner = Owner(name: "Jordan Ellery", kind: .person)
+        let lines = statement(with: [line("Jordan Ellery", y: 0.08)])
+        let detected = detector.detect(lines: lines, owners: OwnerMatcher(owners: [owner], defaultOwnerID: owner.id), knownIssuers: KnownIssuers(["Jordan Ellery"]))
+        #expect(detected.details.issuer == "Harbor Point Plaza")
+    }
+
     private func line(_ text: String, y: Double, height: Double = 0.011) -> TextLine {
         TextLine(text: text, frame: CGRect(x: 0.1, y: y, width: 0.5, height: height))
     }
