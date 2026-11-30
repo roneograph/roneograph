@@ -306,8 +306,10 @@ enum DocumentVocabulary {
         "next", "prochain", "prochaine", "nächste", "nächster",
     ]
 
-    /// Words before a debit date, the date of a debit notice but never of an invoice that also gives its debit date.
-    static let debitDateLabels = ["prélevé", "prélevée", "prélèvement", "débité", "debited", "abgebucht", "buchen", "addebito", "addebitato"]
+    /// Words before the date money was taken or paid, the date of a debit notice or a paid stamp but never of an invoice that also gives its date.
+    static let debitDateLabels = [
+        "prélevé", "prélevée", "prélèvement", "débité", "debited", "abgebucht", "buchen", "addebito", "addebitato", "payé le", "payée le", "paid on",
+    ]
 
     /// Words between the two dates of a period.
     static let periodEnds = ["au", "to", "bis", "al", "-", "–", "hasta"]

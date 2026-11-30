@@ -75,6 +75,7 @@ struct DocumentDateTests {
         ["Lastschrift", "Abgebucht am 08.07.2026", "Geburtsdatum 03.11.1992"],
         ["Direct debit notice", "Debited on 8 July 2026", "Next debit date: 8 August 2026"],
         ["Avviso di addebito", "Data addebito: 08/07/2026", "Scadenza 28/07/2026"],
+        ["Facture acquittée", "PAYÉ le 8 juillet 2026"],
     ])
     func keepsTheOnlyDebitDateOfAPaymentDocument(texts: [String]) {
         #expect(dates(texts) == ["2026-07-08", "2026-07-08"])
@@ -85,6 +86,7 @@ struct DocumentDateTests {
         ["Date de facture : 08/07/2026", "Date de prélèvement : 16/07/2026"],
         ["8 juillet 2026", "Cette somme sera prélevée le 16/07/2026"],
         ["Rechnung vom 08.07.2026", "Der Betrag wird abgebucht am 16.07.2026"],
+        ["1042 du 08/07/2026 - Ets 01", "PAYE le 16 JUILLET 2026"],
     ])
     func aDebitDateNeverDisplacesTheIssueDate(texts: [String]) {
         #expect(dates(texts) == ["2026-07-08", "2026-07-08"])
