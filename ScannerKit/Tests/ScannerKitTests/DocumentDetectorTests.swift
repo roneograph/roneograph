@@ -615,6 +615,16 @@ struct DocumentDetectorTests {
         #expect(detector.detect(lines: lines).details.issuer == "Corvane Insurance Agency")
     }
 
+    @Test func prefersTheNameRightOfAnIssuerLabelOverTheLogoOfAForm() {
+        let lines = [
+            line("FORMCO", y: 0.03, height: 0.022),
+            TextLine(text: "CERTIFICATE OF LIABILITY INSURANCE", frame: CGRect(x: 0.26, y: 0.036, width: 0.45, height: 0.018)),
+            TextLine(text: "Issued by", frame: CGRect(x: 0.034, y: 0.17, width: 0.08, height: 0.011)),
+            TextLine(text: "Corvane Insurance Agency", frame: CGRect(x: 0.2, y: 0.17, width: 0.21, height: 0.015)),
+        ] + (0..<6).map { line("Lorem ipsum", y: 0.5 + Double($0) * 0.02) }
+        #expect(detector.detect(lines: lines).details.issuer == "Corvane Insurance Agency")
+    }
+
     @Test func breaksTiesWithOrganizationNames() {
         let header = [line("Jordan Ellery", y: 0.04), line("Corvane Analytics", y: 0.05)]
         #expect(detector.detect(lines: header + [line("Lorem ipsum", y: 0.5)]).details.issuer == "Jordan Ellery")
