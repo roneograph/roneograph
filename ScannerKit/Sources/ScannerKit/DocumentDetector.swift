@@ -760,6 +760,8 @@ public struct DocumentDetector: Sendable {
         /// Low on the page, or far into a long line, as in a sentence.
         case body
         case periodEnd
+        /// "Facture du", "Rechnung vom", as a subject line refers to the reader's letter: weaker than a date alone in the header.
+        case preposition
         /// Alone at the top of the page.
         case header
         /// After a weekday, or after a word such as "date" or "le" ending a longer label.
@@ -831,6 +833,8 @@ public struct DocumentDetector: Sendable {
                 evidence = .dateWord
             } else if isPeriodEnd {
                 evidence = .periodEnd
+            } else if words.last.map(DocumentVocabulary.datePrepositions.contains) == true {
+                evidence = .preposition
             } else {
                 evidence = line.frame.minY < 0.3 ? .header : .body
             }

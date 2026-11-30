@@ -24,6 +24,30 @@ struct DocumentDateTests {
         #expect(dates(texts) == ["2026-07-08", "2026-07-08"])
     }
 
+    @Test(arguments: [
+        ["8 juillet 2026", "Objet : votre réclamation du 01/07/2026"],
+        ["8. Juli 2026", "Betreff: Ihre Reklamation vom 01.07.2026"],
+    ])
+    func aReferenceToAnEarlierLetterLosesToTheDateInTheHeader(texts: [String]) {
+        #expect(dates(texts) == ["2026-07-08", "2026-07-08"])
+    }
+
+    @Test(arguments: [
+        ["Facture n° 4471 du 08/07/2026", "Période du 01/06/2026 au 30/06/2026"],
+        ["Rechnung Nr. 4471 vom 08.07.2026", "Leistungszeitraum 01.06.2026 bis 30.06.2026"],
+    ])
+    func aDateAfterDuOrVomBeatsTheEndOfAPeriod(texts: [String]) {
+        #expect(dates(texts, top: 0.4) == ["2026-07-08", "2026-07-08"])
+    }
+
+    @Test(arguments: [
+        ["Jeudi 8 juillet 2026", "Période du 01/06/2026 au 30/06/2026"],
+        ["Mittwoch, 8. Juli 2026", "Leistungszeitraum 01.06.2026 bis 30.06.2026"],
+    ])
+    func aDateAfterAWeekdayBeatsTheEndOfAPeriod(texts: [String]) {
+        #expect(dates(texts, top: 0.4) == ["2026-07-08", "2026-07-08"])
+    }
+
     /// The date read from the lines stacked from `top`, then from the same lines in reverse order.
     private func dates(_ texts: [String], top: Double = 0.1) -> [String?] {
         [texts, texts.reversed()].map { texts in

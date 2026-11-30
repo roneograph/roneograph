@@ -276,8 +276,11 @@ enum DocumentVocabulary {
 
     static let dateNouns = ["date", "datum", "fecha", "data"]
 
-    /// Words right before a date that make it likely the date of the document: "Date", "Le", "Facture du".
-    static let dateLabels = dateNouns + ["le", "den", "del", "du", "vom"]
+    /// Words right before a date that make it likely the date of the document: "Date", "Le", "Fecha del".
+    static let dateLabels = dateNouns + ["le", "den", "del"]
+
+    /// Words right before a date that give it as the date of a document, but of the reader's letter as often as of this one: "Facture du", "Ihre Anfrage vom".
+    static let datePrepositions = ["du", "vom"]
 
     /// Days of the week, folded, which a date often follows: "Jeudi 9 mars 2026".
     static let weekdays: Set<String> = [
