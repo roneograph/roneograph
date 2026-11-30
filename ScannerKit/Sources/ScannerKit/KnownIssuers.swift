@@ -24,6 +24,7 @@ public struct KnownIssuers: Sendable {
 
     /// By their letters with words joined, so "NorthwindLabs" and "Northwind Labs" are one name.
     private let names: [String: Name]
+    /// The letters of the longest name, past which no run of words can spell one.
     private let longest: Int
 
     /// Names too short or too generic to be told apart from other words, as "QX" or "Group", are left out.
@@ -35,7 +36,7 @@ public struct KnownIssuers: Sendable {
             byLetters[words.joined()] = Name(name: name.trimmingCharacters(in: .whitespacesAndNewlines), words: words)
         }
         self.names = byLetters
-        longest = byLetters.values.map(\.words.count).max() ?? 0
+        longest = byLetters.keys.map(\.count).max() ?? 0
     }
 
     public var isEmpty: Bool { names.isEmpty }
@@ -60,8 +61,9 @@ public struct KnownIssuers: Sendable {
             let words = OwnerMatcher.words(line.text)
             for start in words.indices {
                 var letters = ""
-                for end in start..<min(words.count, start + 2 * longest) {
+                for end in start..<words.count {
                     letters += words[end]
+                    if letters.count > longest { break }
                     guard let name = names[letters] else { continue }
                     let evidence = Self.evidence(of: start..<(end + 1), in: words, line: line, page: page)
                     found[name] = max(found[name] ?? evidence, evidence)

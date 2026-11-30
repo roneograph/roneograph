@@ -838,6 +838,12 @@ struct DocumentDetectorTests {
         #expect(detected.issuerKeys == [issuer.lowercased(), "harbor point plaza"])
     }
 
+    @Test(arguments: [["NorthwindLabs"], ["NorthwindLabs", "Quayside Gallery of Modern Art"]])
+    func takesAKnownNameSplitInMoreWordsWhateverTheOtherKnownNames(names: [String]) {
+        let lines = statement(with: [line("NORTH WIND LABS", y: 0.08)])
+        #expect(detector.detect(lines: lines, knownIssuers: KnownIssuers(names)).details.issuer == "NorthwindLabs")
+    }
+
     @Test func takesAKnownIssuerFollowedByALegalFormAnywhere() {
         let lines = statement(with: [line("Brindlemoor Labs SAS au capital de 10 000 € - RCS Lyon", y: 0.95)])
         #expect(detector.detect(lines: lines, knownIssuers: KnownIssuers(["Brindlemoor Labs"])).details.issuer == "Brindlemoor Labs")
