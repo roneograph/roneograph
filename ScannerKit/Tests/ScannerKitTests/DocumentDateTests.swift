@@ -70,6 +70,31 @@ struct DocumentDateTests {
         #expect(dates(texts, top: 0.4) == ["2026-07-08", "2026-07-08"])
     }
 
+    @Test(arguments: [
+        ["Paris, le mercredi 8 juillet 2026", "Commande passée le 01/07/2026"],
+        ["Madrid, a miércoles 8 de julio de 2026", "Pedido del 01/07/2026"],
+    ])
+    func readsThePlaceAndDateLabelBeforeAWeekday(texts: [String]) {
+        #expect(dates(texts) == ["2026-07-08", "2026-07-08"])
+    }
+
+    @Test(arguments: [
+        ["Date d’échéance : 28/07/2026", "Facture du 08/07/2026"],
+        ["Date d'échéance : 28/07/2026", "Facture du 08/07/2026"],
+        ["Date d’émission : 08/07/2026", "Date : 01/07/2026"],
+    ])
+    func readsLabelsWithEitherApostrophe(texts: [String]) {
+        #expect(dates(texts) == ["2026-07-08", "2026-07-08"])
+    }
+
+    @Test(arguments: [
+        ["Date prepared: 8 July 2026", "Visit date: 1 July 2026"],
+        ["Appel de fonds en date du 08/07/2026", "Commande passée le 01/07/2026"],
+    ])
+    func anIssueDateLabelBeatsAnotherDateLabel(texts: [String]) {
+        #expect(dates(texts) == ["2026-07-08", "2026-07-08"])
+    }
+
     @Test(arguments: ["Bulletin n° 3 - mars 2026", "Semaine 12 - mars 2026"])
     func neverReadsANumberBeforeAMonthAsTheDay(text: String) {
         #expect(dates([text]) == [nil, nil])

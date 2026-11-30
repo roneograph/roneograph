@@ -591,8 +591,10 @@ struct DocumentDetectorTests {
         ["Scadenza 28/03/2026", "Nata il 05/05/1990", "Periodo dal 01/02/2026 al 28/02/2026", "Data di emissione 14/03/2026"],
     ])
     func prefersTheIssueDateOverOtherDates(texts: [String]) {
-        let lines = texts.enumerated().map { line($1, y: 0.1 + Double($0) * 0.03) }
-        #expect(iso(detector.detect(lines: lines).details.date) == "2026-03-14")
+        for texts in [texts, texts.reversed()] {
+            let lines = texts.enumerated().map { line($1, y: 0.1 + Double($0) * 0.03) }
+            #expect(iso(detector.detect(lines: lines).details.date) == "2026-03-14")
+        }
     }
 
     @Test(arguments: ["2026-03-14", "14 mars 2026", "14. März 2026", "14 de marzo de 2026", "14 marzo 2026", "March 14th, 2026", "14 Mar. 2026", "14.03.26", "14/03/26", "Lyon, le 14 mars 2026", "Leipzig, den 14.03.2026"])
@@ -634,16 +636,18 @@ struct DocumentDetectorTests {
 
     @Test(arguments: [
         ["Facture n° 4471 du 08/07/2026", "Montant prélevé le 16/07/2026"],
-        ["Appel de fonds en date du 08/07/2026", "À verser au plus tard le: 28/07/2026"],
-        ["Date: 08/07/2026", "Next scheduled reading date: 05/08/2026"],
-        ["Contrat", "Date d'effet : 01/09/2026", "Le 08/07/2026"],
+        ["Appel de fonds du 08/07/2026", "À verser au plus tard le: 28/07/2026"],
+        ["8 July 2026", "Next scheduled reading date: 5 August 2026"],
+        ["Contrat signé le 08/07/2026", "Prend effet le 01/09/2026"],
         ["Version 5.17.16", "Jeudi 8 juillet 2026"],
         ["Ticket 2026-02-1-183", "08-07-2026 21:02:42"],
-        ["Paris, le mercredi 8 juillet 2026", "Merci de virer les fonds pour le mercredi 22 juillet 2026 au plus tard sur le compte"],
+        ["Jeudi 8 juillet 2026", "Merci de virer les fonds pour le mercredi 22 juillet 2026 au plus tard sur le compte"],
     ])
     func prefersTheIssueDateOverDebitDueAndOtherDates(texts: [String]) {
-        let lines = texts.enumerated().map { line($1, y: 0.4 + Double($0) * 0.03) }
-        #expect(iso(detector.detect(lines: lines).details.date) == "2026-07-08")
+        for texts in [texts, texts.reversed()] {
+            let lines = texts.enumerated().map { line($1, y: 0.4 + Double($0) * 0.03) }
+            #expect(iso(detector.detect(lines: lines).details.date) == "2026-07-08")
+        }
     }
 
     @Test(arguments: ["08/07/2026, 21:33", "08-JUL-2026 10:30", "08- JUL-2026"])
