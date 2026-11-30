@@ -433,6 +433,23 @@ struct DocumentDetectorTests {
         #expect(detector.detect(lines: lines).details.issuer == nil)
     }
 
+    @Test(arguments: ["Monsieur", "M. et Mme", "Mr & Mrs"])
+    func neverTakesTheNameUnderARecipientPrefixLineAsTheIssuer(prefix: String) {
+        let lines = [line(prefix, y: 0.2, height: 0.016), line("Jordan Ellery", y: 0.217, height: 0.018), line("Lorem ipsum", y: 0.5)]
+        #expect(detector.detect(lines: lines).details.issuer == nil)
+    }
+
+    @Test(arguments: ["E", "M", "A", "Y"])
+    func takesTheNameUnderTheLetterOfALogo(letter: String) {
+        let lines = [
+            TextLine(text: letter, frame: CGRect(x: 0.1, y: 0.03, width: 0.03, height: 0.03)),
+            line("Estrela Lumen", y: 0.065, height: 0.015),
+            line("Lorem ipsum", y: 0.5),
+            line("Dolor sit amet", y: 0.52),
+        ]
+        #expect(detector.detect(lines: lines).details.issuer == "Estrela Lumen")
+    }
+
     @Test func neverTakesTheNameOfTheCustomerOrOfTheHandlerAsTheIssuer() {
         let lines = [
             line("Bill to", y: 0.16, height: 0.013),

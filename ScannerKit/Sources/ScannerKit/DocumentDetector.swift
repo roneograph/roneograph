@@ -541,11 +541,13 @@ public struct DocumentDetector: Sendable {
     }
 
     /// The lines naming whom the document is for or who handles it: stacked under "Herrn und Frau" or "Bill to", or next to "Suivi par :".
+    /// A lone letter such as "M" or "E" is not enough, as it is more often the symbol of a logo over its name.
     private static func recipientLines(of page: Page) -> Set<Int> {
         var recipients = Set<Int>()
         for (index, line) in page.lines.enumerated() {
             let words = line.words.map(\.undottedKey)
             let isPrefix = (1...3).contains(words.count) && words.allSatisfy { DocumentVocabulary.recipientPrefixes.contains($0) || linkingWords.contains($0) }
+                && words.contains { $0.count > 1 && DocumentVocabulary.recipientPrefixes.contains($0) }
             let isLabel = DocumentVocabulary.recipientLabels.contains(words.joined(separator: " "))
             guard isPrefix || isLabel else { continue }
             var stacked = [line]
