@@ -1178,6 +1178,34 @@ struct ScanModelTests {
         #expect(fixture.settings.learnedIssuer(for: ["brindlemoor.com"])?.issuer == "Brindlemoor")
     }
 
+    @Test func onlyTheCorrespondentsOfTheOwnersThePageMayBelongToAreKnown() async throws {
+        let fixture = try Fixture()
+        let me = fixture.settings.value.defaultOwnerID
+        let holding = try #require(fixture.settings.addOwner("Fernwood Holding"))
+        let page = ["Harbor Point Gallery", "Brindlemoor", "Monthly statement"]
+        let correspondents: (Owner, PaperlessObjectKind) -> PaperlessMatcher? = { owner, kind in
+            owner.id == holding.id && kind == .correspondent ? PaperlessMatcher([PaperlessObject(id: 1, name: "Brindlemoor")]) : nil
+        }
+
+        let unknown = await scan(reading: page, in: fixture) { $0.paperless = { _, _ in nil } }
+        #expect(unknown.scan.details.issuer == "Harbor Point Gallery")
+        let anyOwner = await scan(reading: page, in: fixture) { $0.paperless = correspondents }
+        #expect(anyOwner.scan.details.issuer == "Brindlemoor")
+        #expect(anyOwner.scan.issuerKeys.isKnown)
+        let mine = await scan(reading: page, in: fixture) {
+            $0.paperless = correspondents
+            $0.setOwner(me)
+        }
+        #expect(mine.scan.details.issuer == "Harbor Point Gallery")
+        #expect(!mine.scan.issuerKeys.isKnown)
+        let holdings = await scan(reading: page, in: fixture) {
+            $0.paperless = correspondents
+            $0.setOwner(holding.id)
+        }
+        #expect(holdings.scan.details.issuer == "Brindlemoor")
+        #expect(holdings.scan.issuerKeys.layoutIssuer == "Harbor Point Gallery")
+    }
+
     @Test func anOwnerNamedOnThePageWinsOverTheOneRememberedForTheIssuer() async throws {
         let fixture = try Fixture()
         let holding = try #require(fixture.settings.addOwner("Fernwood Holding"))
