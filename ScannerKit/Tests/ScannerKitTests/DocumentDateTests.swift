@@ -25,6 +25,12 @@ struct DocumentDateTests {
         #expect(dates(texts) == ["2026-07-08", "2026-07-08"])
     }
 
+    @Test(arguments: [";", "|"])
+    func aClauseAfterASeparatorIsNotADateField(separator: String) {
+        let texts = ["08/07/2026", "Nous vous informons de la fin de votre abonnement\(separator) le 14/09/2026 votre espace sera fermé"]
+        #expect(dates(texts) == ["2026-07-08", "2026-07-08"])
+    }
+
     @Test(arguments: [
         ["8 juillet 2026", "Merci de nous retourner ce formulaire complété et signé le 22/07/2026"],
         ["8. Juli 2026", "Wir freuen uns, Sie zu unserem Tag der offenen Tür einzuladen, am Mittwoch, den 22.07.2026"],
@@ -64,6 +70,11 @@ struct DocumentDateTests {
     @Test(arguments: [
         (["Kontoauszug vom 30.06.2026", "Alter Saldo per 31.05.2026"], "2026-06-30"),
         (["Facture n° FA-1042 du 08/07/2026", "15/09/2026"], "2026-07-08"),
+        (["Votre facture du 08/07/2026", "15/09/2026"], "2026-07-08"),
+        (["Votre facture en date du 08/07/2026", "Période du 01/06/2026 au 30/06/2026"], "2026-07-08"),
+        (["Ihre Rechnung vom 08.07.2026", "15.09.2026"], "2026-07-08"),
+        (["Ihr Kontoauszug vom 30.06.2026", "Alter Saldo per 31.05.2026"], "2026-06-30"),
+        (["Votre relevé de compte du 08/07/2026", "15/09/2026"], "2026-07-08"),
     ])
     func aDateAfterDuOrVomBeatsADateAloneInTheHeader(texts: [String], expected: String) {
         #expect(dates(texts) == [expected, expected])

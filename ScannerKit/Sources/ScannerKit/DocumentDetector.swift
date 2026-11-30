@@ -859,7 +859,8 @@ public struct DocumentDetector: Sendable {
             if let next, DocumentVocabulary.periodEnds.contains(next) { return nil }
 
             let prefix = text[text.startIndex..<(isPeriodEnd ? matches[0].range.lowerBound : match.range.lowerBound)]
-            var label = Self.trimmed(prefix.split(omittingEmptySubsequences: false, whereSeparator: { "·|;".contains($0) }).last ?? "")
+            let field = Self.trimmed(prefix.split(omittingEmptySubsequences: false, whereSeparator: { "·|".contains($0) }).last ?? "")
+            var label = Self.starts(with: Self.dateFieldLabels, field) ? field : Self.trimmed(prefix)
             if label.isEmpty, let header = page.line(over: line).map({ Self.trimmed(Substring($0.folded)) }), DocumentVocabulary.dateNouns.contains(header), !isDateColumn(under: line, page: page) {
                 label = header
             } else if label.isEmpty, let neighbor = page.neighbor(of: line, toTheRight: false) {
@@ -878,7 +879,8 @@ public struct DocumentDetector: Sendable {
             let evidence: DateEvidence
             if Self.contains(Self.debitDateLabels, in: label) {
                 evidence = .debit
-            } else if words.last.map(DocumentVocabulary.datePrepositions.contains) == true, Self.contains(Self.readerWords, in: label) {
+            } else if words.last.map(DocumentVocabulary.datePrepositions.contains) == true,
+                      Self.contains(Self.readerWords, in: label), Self.contains(Self.correspondenceWords, in: label) {
                 evidence = .reference
             } else if isIssueLabel {
                 evidence = .issueLabel
@@ -916,6 +918,8 @@ public struct DocumentDetector: Sendable {
     /// "Date de prélèvement", "Abgebucht am": a label naming the debit date, unlike a sentence about the debit, as "Wir buchen den Betrag am".
     private static let debitDateFields = (DocumentVocabulary.debitDateLabels + DocumentVocabulary.dateNouns).map(words)
     private static let readerWords = DocumentVocabulary.readerWords.map(words)
+    private static let correspondenceWords = DocumentVocabulary.correspondenceWords.map(words)
+    private static let dateFieldLabels = (DocumentVocabulary.issueDateLabels + DocumentVocabulary.dateNouns).map(words)
 
     /// Whether one of the phrases, prepared with `words`, appears as whole words in the text.
     static func contains(_ phrases: [String], in text: String) -> Bool {
