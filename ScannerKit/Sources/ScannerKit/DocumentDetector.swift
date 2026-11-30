@@ -679,6 +679,13 @@ public struct DocumentDetector: Sendable {
         return best?.date
     }
 
+    /// A date with another one right under it is a row of a table of dates, as the operations of a statement, not the date of the document.
+    private func isDateColumn(under line: Line, page: Page) -> Bool {
+        page.lines.contains { other in
+            page.line(over: other)?.frame == line.frame && !Self.dateMatches(in: other.folded, monthFirst: monthFirst, timeZone: timeZone).isEmpty
+        }
+    }
+
     private func dates(on line: Line, page: Page) -> [FoundDate] {
         let text = line.folded
         let matches = Self.dateMatches(in: text, monthFirst: monthFirst, timeZone: timeZone)
@@ -690,7 +697,7 @@ public struct DocumentDetector: Sendable {
             if let next, DocumentVocabulary.periodEnds.contains(next) { return nil }
 
             var label = Self.trimmed(text[text.startIndex..<(isPeriodEnd ? matches[0].range.lowerBound : match.range.lowerBound)])
-            if label.isEmpty, let header = page.line(over: line).map({ Self.trimmed(Substring($0.folded)) }), DocumentVocabulary.dateNouns.contains(header) {
+            if label.isEmpty, let header = page.line(over: line).map({ Self.trimmed(Substring($0.folded)) }), DocumentVocabulary.dateNouns.contains(header), !isDateColumn(under: line, page: page) {
                 label = header
             } else if label.isEmpty, let neighbor = page.neighbor(of: line, toTheRight: false) {
                 label = Self.trimmed(Substring(neighbor.folded))

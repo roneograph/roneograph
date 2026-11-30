@@ -540,6 +540,16 @@ struct DocumentDetectorTests {
         #expect(iso(DocumentDetector(monthFirst: true).detect(lines: [line("08.07.2026", y: 0.5)]).details.date) == "2026-07-08")
     }
 
+    @Test func theFirstRowOfATableOfDatesIsNotTheDateOfTheDocument() {
+        let lines = [
+            line("Relevé du 01/06/2026 au 30/06/2026", y: 0.2),
+            TextLine(text: "Date", frame: CGRect(x: 0.08, y: 0.38, width: 0.05, height: 0.012)),
+            TextLine(text: "01/06/2026", frame: CGRect(x: 0.08, y: 0.4, width: 0.08, height: 0.012)),
+            TextLine(text: "03/06/2026", frame: CGRect(x: 0.08, y: 0.42, width: 0.08, height: 0.012)),
+        ]
+        #expect(iso(detector.detect(lines: lines).details.date) == "2026-06-30")
+    }
+
     @Test func readsTheDateUnderADateColumnHeader() {
         let lines = [
             TextLine(text: "Date", frame: CGRect(x: 0.1, y: 0.27, width: 0.05, height: 0.012)),
