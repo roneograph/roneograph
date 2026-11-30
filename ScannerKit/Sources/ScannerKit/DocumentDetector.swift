@@ -636,6 +636,7 @@ public struct DocumentDetector: Sendable {
                 evidence.legalNames.contains { $0.line != line.text && Self.letters($0.name) == letters } ? 4 : 0,
                 line.startsWithProfessionalTitle ? 2 : 0,
                 below.prefix(2).contains { !IssuerEvidence.identifiers(in: $0.text).isEmpty || $0.words.first.map(isLegalForm) == true } ? 2 : 0,
+                isUnderIssuerLabel(line, on: page) ? 4 : 0,
             ]
             return (line, prominence + bonuses.reduce(0, +), bonuses.contains { $0 > 0 } || page.isLarge(line))
         }
@@ -668,6 +669,16 @@ public struct DocumentDetector: Sendable {
             return false
         }
         return true
+    }
+
+    /// Whether the line comes right after a label such as "Producer" or "Émis par", under it or on its right.
+    private static func isUnderIssuerLabel(_ line: Line, on page: Page) -> Bool {
+        page.lines.contains { label in
+            guard DocumentVocabulary.issuerLabels.contains(label.words.map(\.undottedKey).joined(separator: " ")) else { return false }
+            let gap = line.frame.minY - label.frame.maxY
+            let isUnder = gap > -label.frame.height * 0.5 && gap < max(label.frame.height, line.frame.height) * 1.5 && abs(line.frame.minX - label.frame.minX) < 0.02
+            return isUnder || page.neighbor(of: label, toTheRight: true)?.frame == line.frame
+        }
     }
 
     /// The name on a line, without the legal form or what follows a separator, and at most five words not ending with "de" or "of".

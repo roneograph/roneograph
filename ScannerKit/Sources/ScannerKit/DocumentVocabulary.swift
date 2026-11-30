@@ -336,6 +336,12 @@ enum DocumentVocabulary {
         "enviar a", "cliente", "fatturare a", "intestatario",
     ]
 
+    /// Labels over or before the name of who issued the document, folded: "Producer", "Émis par".
+    static let issuerLabels: Set<String> = [
+        "producer", "issued by", "issuer", "seller", "supplier", "emis par", "emetteur", "vendeur", "fournisseur", "aussteller", "verkaufer",
+        "lieferant", "emisor", "vendedor", "proveedor", "emittente", "venditore", "fornitore",
+    ]
+
     /// The first words of greetings and thanks, which name the reader or nobody: "Bonjour Camille", "Merci de votre visite".
     static let greetings: Set<String> = [
         "hello", "hi", "thank", "thanks", "bonjour", "bonsoir", "merci", "hallo", "danke", "buongiorno", "buonasera", "ciao", "grazie", "hola",
