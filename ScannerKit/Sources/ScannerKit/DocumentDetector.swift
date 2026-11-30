@@ -861,6 +861,7 @@ public struct DocumentDetector: Sendable {
                 label = Self.trimmed(Substring(neighbor.folded))
             }
             if Self.contains(Self.otherDateLabels, in: label) { return nil }
+            if Self.contains(Self.debitDateLabels, in: label), !Self.starts(with: Self.debitDateFields, label) { return nil }
             var words = label.split(separator: " ").map(String.init)
             let followsWeekday = words.last.map(DocumentVocabulary.weekdays.contains) == true
             if followsWeekday {
@@ -907,6 +908,8 @@ public struct DocumentDetector: Sendable {
     private static let issueDateLabels = DocumentVocabulary.issueDateLabels.map(words)
     private static let otherDateLabels = DocumentVocabulary.otherDateLabels.map(words)
     private static let debitDateLabels = DocumentVocabulary.debitDateLabels.map(words)
+    /// "Date de prélèvement", "Abgebucht am": a label naming the debit date, unlike a sentence about the debit, as "Wir buchen den Betrag am".
+    private static let debitDateFields = (DocumentVocabulary.debitDateLabels + DocumentVocabulary.dateNouns).map(words)
     private static let readerWords = DocumentVocabulary.readerWords.map(words)
 
     /// Whether one of the phrases, prepared with `words`, appears as whole words in the text.

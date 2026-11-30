@@ -91,6 +91,14 @@ struct DocumentDateTests {
     }
 
     @Test(arguments: [
+        ["Rechnung", "Wir buchen den offenen Betrag am 16.07.2026"],
+        ["Facture", "Cette somme sera prélevée le 16/07/2026"],
+    ])
+    func neverTakesADebitTheProseMentionsAsTheDate(texts: [String]) {
+        #expect(dates(texts) == [nil, nil])
+    }
+
+    @Test(arguments: [
         ["Jeudi 8 juillet 2026", "Période du 01/06/2026 au 30/06/2026"],
         ["Mittwoch, 8. Juli 2026", "Leistungszeitraum 01.06.2026 bis 30.06.2026"],
     ])
