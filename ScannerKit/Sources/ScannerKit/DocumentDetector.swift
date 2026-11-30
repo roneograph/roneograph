@@ -806,20 +806,15 @@ public struct DocumentDetector: Sendable {
 
     /// What tells a date is the date of the document, weakest first; the first of equally told dates wins.
     enum DateEvidence: Int, Comparable {
-        /// A debit date, the date of a debit notice only when nothing else is dated.
+        /// The date of a debit notice only when nothing else is dated.
         case debit
-        /// Low on the page, or far into a long line, as in a sentence.
         case body
         case periodEnd
-        /// "Facture du", "Rechnung vom", as a subject line refers to the reader's letter: weaker than a date alone in the header.
-        case preposition
-        /// Alone at the top of the page.
+        /// "Suite à votre demande du", "Betreff: Ihre Anfrage vom": the date of the reader's letter, not of this one.
+        case reference
         case header
-        /// After a weekday, or after a word such as "date" or "le" ending a longer label.
         case dateWord
-        /// After "Date", "Le" or a place: "Lyon, le".
         case dateLabel
-        /// After a label naming the date of issue, wherever it is on the line: "Date de facture", "Invoice date".
         case issueLabel
 
         static func < (lhs: Self, rhs: Self) -> Bool {
@@ -876,18 +871,18 @@ public struct DocumentDetector: Sendable {
             let evidence: DateEvidence
             if Self.contains(Self.debitDateLabels, in: label) {
                 evidence = .debit
+            } else if words.last.map(DocumentVocabulary.datePrepositions.contains) == true, Self.contains(Self.readerWords, in: label) {
+                evidence = .reference
             } else if Self.contains(Self.issueDateLabels, in: label) {
                 evidence = .issueLabel
             } else if isInSentence {
                 evidence = .body
             } else if label == "le" || DocumentVocabulary.dateNouns.contains(label) || Self.placeAndDate.firstMatch(in: label, range: NSRange(label.startIndex..., in: label)) != nil {
                 evidence = .dateLabel
-            } else if followsWeekday || words.last.map(DocumentVocabulary.dateLabels.contains) == true {
-                evidence = .dateWord
             } else if isPeriodEnd {
                 evidence = .periodEnd
-            } else if words.last.map(DocumentVocabulary.datePrepositions.contains) == true {
-                evidence = .preposition
+            } else if followsWeekday || words.last.map(DocumentVocabulary.dateLabels.contains) == true {
+                evidence = .dateWord
             } else {
                 evidence = line.frame.minY < 0.3 ? .header : .body
             }
@@ -911,6 +906,7 @@ public struct DocumentDetector: Sendable {
     private static let issueDateLabels = DocumentVocabulary.issueDateLabels.map(words)
     private static let otherDateLabels = DocumentVocabulary.otherDateLabels.map(words)
     private static let debitDateLabels = DocumentVocabulary.debitDateLabels.map(words)
+    private static let readerWords = DocumentVocabulary.readerWords.map(words)
 
     /// Whether one of the phrases, prepared with `words`, appears as whole words in the text.
     static func contains(_ phrases: [String], in text: String) -> Bool {

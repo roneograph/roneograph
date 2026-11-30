@@ -27,9 +27,20 @@ struct DocumentDateTests {
     @Test(arguments: [
         ["8 juillet 2026", "Objet : votre réclamation du 01/07/2026"],
         ["8. Juli 2026", "Betreff: Ihre Reklamation vom 01.07.2026"],
+        ["8 juillet 2026", "Objet : votre courrier en date du 01/07/2026"],
+        ["8 juillet 2026", "Suite à votre demande du 01/07/2026"],
+        ["8. Juli 2026", "Betreff: Antrag vom 01.07.2026"],
     ])
     func aReferenceToAnEarlierLetterLosesToTheDateInTheHeader(texts: [String]) {
         #expect(dates(texts) == ["2026-07-08", "2026-07-08"])
+    }
+
+    @Test(arguments: [
+        (["Kontoauszug vom 30.06.2026", "Alter Saldo per 31.05.2026"], "2026-06-30"),
+        (["Facture n° FA-1042 du 08/07/2026", "15/09/2026"], "2026-07-08"),
+    ])
+    func aDateAfterDuOrVomBeatsADateAloneInTheHeader(texts: [String], expected: String) {
+        #expect(dates(texts) == [expected, expected])
     }
 
     @Test(arguments: [
