@@ -1185,6 +1185,43 @@ struct ScanModelTests {
         #expect(known.scan.title != "Gallery membership")
     }
 
+    @Test(arguments: [Edit.name, .documentType, .owner])
+    func editingAMixedPageKeepsItsInheritedAliasAndOtherPreferences(edit: Edit) async throws {
+        let fixture = try Fixture()
+        let holding = try #require(fixture.settings.addOwner("Fernwood Holding"))
+        try await correctToBrindlemoor(in: fixture)
+        let plain = ["Quayside Gallery", "Monthly statement"]
+        let gallery = await scan(reading: plain, in: fixture)
+        gallery.setDetails(DocumentDetails(documentType: .certificate, issuer: "Quayside Arts"))
+        gallery.rename("Gallery costs")
+        gallery.setOwner(holding.id)
+        let page = ["Quayside Gallery", "Brindlemoor", "Monthly statement"]
+        let mixed = await scan(reading: page, in: fixture)
+        try #require(mixed.scan.details.issuer == "Quayside Arts")
+
+        switch edit {
+        case .name: mixed.rename("Mixed gallery costs")
+        case .documentType: mixed.setDetails(DocumentDetails(documentType: .medical, issuer: "Quayside Arts"))
+        case .owner: mixed.setOwner(fixture.settings.value.defaultOwnerID)
+        case .forget: mixed.forget([.documentType])
+        }
+        let repeated = await scan(reading: page, in: fixture)
+        #expect(repeated.scan.details.issuer == "Quayside Arts")
+        #expect(repeated.scan.details.documentType == (edit == .documentType ? .medical : .certificate))
+        #expect(repeated.scan.title == (edit == .name ? "Mixed gallery costs" : "Gallery costs"))
+        #expect(repeated.owner.id == (edit == .owner ? fixture.settings.value.defaultOwnerID : holding.id))
+        if edit == .name {
+            mixed.forget([.documentType])
+            let forgotten = await scan(reading: page, in: fixture)
+            #expect(forgotten.scan.details.documentType == .bankStatement)
+        }
+        let nextPlain = await scan(reading: plain, in: fixture)
+        #expect(nextPlain.scan.details.issuer == "Quayside Arts")
+        #expect(nextPlain.scan.details.documentType == .certificate)
+        #expect(nextPlain.scan.title == "Gallery costs")
+        #expect(nextPlain.owner.id == holding.id)
+    }
+
     @Test(arguments: ["Quayside Gallery", "Northwind Arts"])
     func goingBackToTheKnownIssuerReadTakesBackTheOneTypedOverIt(typed: String) async throws {
         let fixture = try Fixture()

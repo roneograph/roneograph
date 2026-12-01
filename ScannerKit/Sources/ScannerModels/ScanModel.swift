@@ -377,7 +377,7 @@ public final class ScanModel: Identifiable {
         scan.isNamedByUser = true
         scan.remembered.remove(.name)
         let pattern = learnedPattern(for: scan.title)
-        settings.learn(keys: scan.issuerKeys.learned(for: scan.details.issuer), label: scan.details.issuer ?? scan.issuerKeys.layoutIssuer ?? scan.issuerKeys.issuer) { $0.name = pattern }
+        learn(scan.details) { $0.name = pattern }
         applyFileName()
     }
 
@@ -447,7 +447,7 @@ public final class ScanModel: Identifiable {
         guard details != old || isIssuerTyped != scan.isIssuerTyped else { return }
         let learnsIssuer = typesIssuer && details.issuer != old.issuer
         if learnsIssuer || details.documentType != old.documentType {
-            settings.learn(keys: scan.issuerKeys.learned(for: details.issuer, correctingIssuer: learnsIssuer), label: details.issuer ?? scan.issuerKeys.layoutIssuer ?? scan.issuerKeys.issuer) { learned in
+            learn(details, correctingIssuer: learnsIssuer) { learned in
                 if learnsIssuer { learned.issuer = details.issuer }
                 if details.documentType != old.documentType { learned.documentType = details.documentType }
             }
@@ -459,6 +459,26 @@ public final class ScanModel: Identifiable {
         scan.isIssuerTyped = isIssuerTyped
         scan.areDetailsEditedByUser = true
         applyFileName()
+    }
+
+    private func learn(_ details: DocumentDetails, correctingIssuer: Bool = false, _ change: (inout LearnedIssuer) -> Void) {
+        let keys = scan.issuerKeys.learned(for: details.issuer, correctingIssuer: correctingIssuer)
+        let contextual = keys.contains(where: IssuerKeys.isContextKey)
+        let inherited = contextual && !correctingIssuer ? settings.learnedIssuer(for: scan.issuerKeys) : nil
+        var copiedPreferences = false
+        settings.learn(keys: keys, label: details.issuer ?? scan.issuerKeys.layoutIssuer ?? scan.issuerKeys.issuer) { learned in
+            if contextual {
+                if learned.isEmpty, let inherited, inherited.issuer == details.issuer {
+                    learned.name = inherited.name
+                    learned.documentType = inherited.documentType
+                    learned.owner = inherited.owner
+                    copiedPreferences = true
+                }
+                learned.issuer = details.issuer
+            }
+            change(&learned)
+        }
+        if copiedPreferences { scan.rememberedKeys = keys }
     }
 
     /// Suggested names follow a corrected issuer or number, and so does the name while it is the first suggestion.
@@ -507,7 +527,7 @@ public final class ScanModel: Identifiable {
     /// Gives the scan to another owner, renamed with its format; the owner is reused for the next documents from the same issuer.
     public func setOwner(_ id: UUID) {
         guard settings.value.hasOwner(id), id != scan.owner?.id || hasDefaultOwner else { return }
-        settings.learn(keys: scan.issuerKeys.learned(for: scan.details.issuer), label: scan.details.issuer ?? scan.issuerKeys.layoutIssuer ?? scan.issuerKeys.issuer) { $0.owner = id }
+        learn(scan.details) { $0.owner = id }
         give(to: ScanOwner(id: id))
     }
 
