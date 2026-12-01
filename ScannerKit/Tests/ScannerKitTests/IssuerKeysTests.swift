@@ -38,11 +38,20 @@ struct IssuerKeysTests {
         #expect(keys.learned(for: current) == ["brindlemoor.com", "brindlemoor"])
     }
 
+    @Test func anExplicitChoiceOfTheKnownIssuerIsScopedToThePair() {
+        let keys = IssuerKeys(issuer: "Brindlemoor", layoutIssuer: "Quayside Gallery", isKnown: true)
+        #expect(keys.learned(for: "Brindlemoor", correctingIssuer: true) == ["@issuer:brindlemoor|quayside gallery"])
+        #expect(keys.learned(for: "Brindlemoor") == ["brindlemoor"])
+        let cosmetic = IssuerKeys(issuer: "BRINDLEMOOR SAS", layoutIssuer: "Quayside Gallery", isKnown: true)
+        #expect(cosmetic.contextKey == keys.contextKey)
+        #expect(LearnedIssuer(keys: ["@issuer:brindlemoor|quayside 7.gallery"], issuer: "Brindlemoor").recognizedBy == nil)
+    }
+
     @Test(arguments: ["Quayside Gallery", "Brindlemoor Gallery", "Northwind Arts", nil])
-    func anotherIssuerThanTheKnownOneTakesOnlyTheOtherNameTheLayoutTold(current: String?) {
+    func anotherIssuerThanTheKnownOneIsLearnedOnlyForThePairOfNames(current: String?) {
         let keys = IssuerKeys(evidence: ["brindlemoor.com", "quaysidegallery.com", "123456789"], issuer: "Brindlemoor", layoutIssuer: "Quayside Gallery", isKnown: true)
         #expect(keys.isReplaced(by: current))
-        #expect(keys.learned(for: current) == ["quayside gallery"])
+        #expect(keys.learned(for: current) == ["@issuer:brindlemoor|quayside gallery"])
         #expect(IssuerKeys(evidence: ["brindlemoor.com"], issuer: "Brindlemoor", isKnown: true).learned(for: current).isEmpty)
     }
 }

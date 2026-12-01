@@ -1040,7 +1040,7 @@ struct ScanModelTests {
         #expect(fixture.settings.learnedIssuer(for: first.scan.issuerKeys)?.issuer == "Brindlemoor")
         #expect(fixture.settings.learnedIssuer(for: first.scan.issuerKeys)?.keys == ["harbor point gallery"])
         #expect(fixture.settings.learnedIssuer(for: second.scan.issuerKeys)?.issuer == "Quayside Gallery")
-        #expect(fixture.settings.learnedIssuer(for: second.scan.issuerKeys)?.keys == ["quayside gallery"])
+        #expect(fixture.settings.learnedIssuer(for: ["quayside gallery"]) == nil)
         #expect(fixture.settings.value.learnedIssuers.count == 2)
     }
 
@@ -1163,6 +1163,28 @@ struct ScanModelTests {
         #expect(alone.scan.details.issuer == "Northwind Arts")
     }
 
+    @Test func aMixedPageKeepsItsCorrectionsWithoutTeachingEitherIssuerAlone() async throws {
+        let fixture = try Fixture()
+        try await correctToBrindlemoor(in: fixture)
+        let page = ["Quayside Gallery", "Brindlemoor", "Monthly statement"]
+        let mixed = await scan(reading: page, in: fixture)
+        mixed.setDetail(\.issuer, to: "Quayside Gallery")
+        mixed.rename("Gallery membership")
+        mixed.setDetails(DocumentDetails(documentType: .certificate, issuer: "Quayside Gallery"))
+
+        let repeated = await scan(reading: page, in: fixture)
+        #expect(repeated.scan.details.issuer == "Quayside Gallery")
+        #expect(repeated.scan.details.documentType == .certificate)
+        #expect(repeated.scan.title == "Gallery membership")
+        let gallery = await scan(reading: ["Quayside Gallery", "Monthly statement"], in: fixture)
+        #expect(gallery.scan.details.issuer == "Quayside Gallery")
+        #expect(gallery.scan.details.documentType == .bankStatement)
+        #expect(gallery.scan.title != "Gallery membership")
+        let known = await scan(reading: ["Brindlemoor", "Monthly statement"], in: fixture)
+        #expect(known.scan.details.documentType == .medical)
+        #expect(known.scan.title != "Gallery membership")
+    }
+
     @Test(arguments: ["Quayside Gallery", "Northwind Arts"])
     func goingBackToTheKnownIssuerReadTakesBackTheOneTypedOverIt(typed: String) async throws {
         let fixture = try Fixture()
@@ -1170,7 +1192,7 @@ struct ScanModelTests {
         let page = ["Quayside Gallery", "Brindlemoor", "Monthly statement"]
         let second = await scan(reading: page, in: fixture)
         second.setDetail(\.issuer, to: typed)
-        try #require(fixture.settings.learnedIssuer(for: ["quayside gallery"])?.issuer == typed)
+        try #require(fixture.settings.learnedIssuer(for: second.scan.issuerKeys)?.issuer == typed)
 
         second.setDetail(\.issuer, to: "Brindlemoor")
         #expect(fixture.settings.learnedIssuer(for: ["quayside gallery"]) == nil)
@@ -1179,7 +1201,8 @@ struct ScanModelTests {
         #expect(third.scan.remembered == [.documentType])
     }
 
-    @Test func correctingAnIssuerRememberedForTheOtherNameTheLayoutToldKeepsIt() async throws {
+    @Test(arguments: [false, true])
+    func correctingAnIssuerRememberedForTheOtherNameTheLayoutToldKeepsIt(triesAnotherName: Bool) async throws {
         let fixture = try Fixture()
         try await correctToBrindlemoor(in: fixture)
         let gallery = await scan(reading: ["Quayside Gallery", "Monthly statement"], in: fixture)
@@ -1187,10 +1210,14 @@ struct ScanModelTests {
 
         let mixed = await scan(reading: ["Quayside Gallery", "Brindlemoor", "Monthly statement"], in: fixture)
         try #require(mixed.scan.details.issuer == "Quayside Arts")
+        if triesAnotherName { mixed.setDetail(\.issuer, to: "Northwind Arts") }
         mixed.setDetail(\.issuer, to: "Brindlemoor")
         #expect(fixture.settings.learnedIssuer(for: ["quayside gallery"])?.issuer == "Quayside Arts")
         let next = await scan(reading: ["Quayside Gallery", "Monthly statement"], in: fixture)
         #expect(next.scan.details.issuer == "Quayside Arts")
+        let nextMixed = await scan(reading: ["Quayside Gallery", "Brindlemoor", "Monthly statement"], in: fixture)
+        #expect(nextMixed.scan.details.issuer == "Brindlemoor")
+        #expect(nextMixed.scan.details.documentType == .medical)
     }
 
     @Test func forgettingGoesToWhatTheRememberedValuesCameFromAfterTheIssuerWasTyped() async throws {
@@ -1202,7 +1229,7 @@ struct ScanModelTests {
         try #require(mixed.scan.remembered == [.documentType])
 
         mixed.setDetail(\.issuer, to: "Quayside Gallery")
-        try #require(fixture.settings.learnedIssuer(for: ["quayside gallery"])?.issuer == "Quayside Gallery")
+        try #require(fixture.settings.learnedIssuer(for: mixed.scan.issuerKeys)?.issuer == "Quayside Gallery")
         mixed.forget([.documentType])
         #expect(mixed.scan.details.documentType != .medical)
         #expect(fixture.settings.learnedIssuer(for: ["harbor point gallery"]) == LearnedIssuer(keys: ["harbor point gallery"], label: "Brindlemoor", issuer: "Brindlemoor"))

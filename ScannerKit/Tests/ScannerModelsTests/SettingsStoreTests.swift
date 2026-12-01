@@ -90,20 +90,34 @@ struct SettingsStoreTests {
         #expect(fixture.settings.value.learnedIssuers.map(\.keys) == [["northwind"]])
     }
 
-    @Test func unlearnsAnIssuerOnlyForTheseKeys() throws {
+    @Test func keepsAPageContextApartFromTheIssuersOwnCorrections() throws {
         let fixture = try Fixture()
-        fixture.settings.learn(keys: ["quayside gallery"]) { $0.documentType = .certificate }
-        fixture.settings.learn(keys: ["quayside gallery"]) { $0.issuer = "Quayside Arts" }
-        fixture.settings.learn(keys: ["northwind arts", "northwind.com"]) { $0.issuer = "Northwind Arts" }
-        fixture.settings.learn(keys: ["harbor point gallery"], label: "Northwind Arts") { $0.issuer = "Northwind Arts" }
+        fixture.settings.learn(keys: ["quayside gallery"]) { $0.issuer = "Quayside Arts"; $0.documentType = .certificate }
+        fixture.settings.learn(keys: ["brindlemoor"]) { $0.issuer = "Brindlemoor"; $0.documentType = .medical }
+        let page = IssuerKeys(issuer: "Brindlemoor", layoutIssuer: "Quayside Gallery", isKnown: true)
+        let keys = page.learned(for: "Quayside Arts", correctingIssuer: true)
+        fixture.settings.learn(keys: keys, label: "Quayside Arts") { $0.issuer = "Quayside Arts"; $0.documentType = .invoice }
 
-        fixture.settings.unlearn(issuer: "Quayside Gallery", keys: ["quayside gallery"])
+        #expect(fixture.settings.value.learnedIssuers.count == 3)
+        #expect(fixture.settings.learnedIssuer(for: page)?.documentType == .invoice)
+        #expect(fixture.settings.learnedIssuer(for: ["quayside gallery"])?.documentType == .certificate)
+        #expect(fixture.settings.learnedIssuer(for: ["another layout"], issuer: "Quayside Arts")?.documentType == .certificate)
+
+        fixture.settings.learn(keys: keys, label: "Brindlemoor") { $0.issuer = "Brindlemoor" }
+        #expect(fixture.settings.learnedIssuer(for: page)?.documentType == .medical)
         #expect(fixture.settings.learnedIssuer(for: ["quayside gallery"])?.issuer == "Quayside Arts")
-        fixture.settings.unlearn(issuer: "Quayside Arts", keys: ["quayside gallery"])
-        #expect(fixture.settings.learnedIssuer(for: ["quayside gallery"]) == LearnedIssuer(keys: ["quayside gallery"], documentType: .certificate))
-        fixture.settings.unlearn(issuer: "Northwind Arts", keys: ["harbor point gallery"])
-        #expect(fixture.settings.learnedIssuer(for: ["harbor point gallery"]) == nil)
-        #expect(fixture.settings.learnedIssuer(for: ["northwind.com"])?.keys == ["northwind arts", "northwind.com"])
+        let other = IssuerKeys(issuer: "Northwind Arts", layoutIssuer: "Quayside Gallery", isKnown: true)
+        #expect(fixture.settings.learnedIssuer(for: other)?.issuer == "Quayside Arts")
+        fixture.settings.save()
+        #expect(SettingsStore(defaults: fixture.defaults).value.learnedIssuers == fixture.settings.value.learnedIssuers)
+    }
+
+    @Test func neverUsesAPageContextAsANameFallback() throws {
+        let fixture = try Fixture()
+        let page = IssuerKeys(issuer: "Brindlemoor", layoutIssuer: "Quayside Gallery", isKnown: true)
+        fixture.settings.learn(keys: page.learned(for: "Northwind Arts"), label: "Northwind Arts") { $0.issuer = "Northwind Arts"; $0.documentType = .medical }
+        #expect(fixture.settings.learnedIssuer(for: page)?.issuer == "Northwind Arts")
+        #expect(fixture.settings.learnedIssuer(for: ["northwind arts"], issuer: "Northwind Arts") == nil)
     }
 
     @Test func aKnownIssuerOnThePageTakesWhatWasLearnedForTheNameTheLayoutToldOnlyWhenItSetsAnIssuer() throws {

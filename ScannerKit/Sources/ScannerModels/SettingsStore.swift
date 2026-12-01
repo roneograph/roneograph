@@ -119,6 +119,12 @@ public final class SettingsStore {
     /// What the user corrected for the issuer read on a page. A known issuer shown on the page takes what was learned for the name the layout told
     /// only when the user set an issuer for it, as what they corrected for that name otherwise belongs to another issuer.
     public func learnedIssuer(for keys: IssuerKeys) -> LearnedIssuer? {
+        if let contextKey = keys.contextKey, let learned = learnedIssuer(for: [contextKey]) {
+            if let issuer = learned.issuer, !keys.isReplaced(by: issuer) {
+                return learnedIssuer(for: keys.own, issuer: keys.issuer)
+            }
+            return learned
+        }
         if let layoutKey = keys.layoutKey, let learned = value.learnedIssuers.first(where: { $0.issuer != nil && $0.keys.contains(layoutKey) }) { return learned }
         return learnedIssuer(for: keys.own, issuer: keys.issuer)
     }
@@ -126,8 +132,10 @@ public final class SettingsStore {
     private func index(for keys: [String], issuer: String?) -> Int? {
         guard !keys.isEmpty else { return nil }
         if let index = value.learnedIssuers.firstIndex(where: { $0.keys.contains(where: keys.contains) }) { return index }
-        guard let issuer else { return nil }
-        return value.learnedIssuers.firstIndex { $0.issuer.map { PaperlessMatcher.isSameName($0, as: issuer) } ?? false }
+        guard let issuer, !keys.contains(where: IssuerKeys.isContextKey) else { return nil }
+        return value.learnedIssuers.firstIndex {
+            !$0.keys.contains(where: IssuerKeys.isContextKey) && ($0.issuer.map { PaperlessMatcher.isSameName($0, as: issuer) } ?? false)
+        }
     }
 
     /// Remembers a correction for the next documents from the same issuer, keeping the other corrections made for it.
@@ -151,15 +159,6 @@ public final class SettingsStore {
             if values.contains(.documentType) { learned.documentType = nil }
             if values.contains(.issuer) { learned.issuer = nil }
             if values.contains(.owner) { learned.owner = nil }
-        }
-    }
-
-    /// Takes back an issuer learned for these keys: an issuer also recognized otherwise only loses them.
-    public func unlearn(issuer: String, keys: [String]) {
-        guard let index = value.learnedIssuers.firstIndex(where: { $0.keys.contains(where: keys.contains) }), value.learnedIssuers[index].issuer == issuer else { return }
-        update(at: index) { learned in
-            let others = learned.keys.filter { !keys.contains($0) }
-            if others.isEmpty { learned.issuer = nil } else { learned.keys = others }
         }
     }
 

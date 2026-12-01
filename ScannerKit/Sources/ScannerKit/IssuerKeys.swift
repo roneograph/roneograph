@@ -30,6 +30,18 @@ public struct IssuerKeys: Equatable, Sendable, Codable {
         return key == issuer.map(DocumentDetector.nameKey) ? nil : key
     }
 
+    // Folded name keys and extracted domains or identifiers cannot start with this prefix.
+    private static let contextPrefix = "@issuer:"
+
+    public var contextKey: String? {
+        guard isKnown, let issuer, let layoutKey else { return nil }
+        return "\(Self.contextPrefix)\(PaperlessMatcher.words(issuer).joined())|\(layoutKey)"
+    }
+
+    public static func isContextKey(_ key: String) -> Bool {
+        key.hasPrefix(contextPrefix)
+    }
+
     public var all: [String] {
         Self.unique(evidence + [issuer, layoutIssuer].compactMap { $0.map(DocumentDetector.nameKey) })
     }
@@ -39,9 +51,10 @@ public struct IssuerKeys: Equatable, Sendable, Codable {
         return current.map { $0 != issuer && !PaperlessMatcher.isSameName($0, as: issuer) } ?? true
     }
 
-    /// An issuer replacing the known one read only takes the other name the layout told, as the rest of the page tells the known one.
-    public func learned(for current: String?) -> [String] {
-        isReplaced(by: current) ? [layoutKey].compactMap { $0 } : own
+    /// A choice between two issuers belongs to that pair, not to either name on its own.
+    public func learned(for current: String?, correctingIssuer: Bool = false) -> [String] {
+        if correctingIssuer, let contextKey { return [contextKey] }
+        return isReplaced(by: current) ? [contextKey].compactMap { $0 } : own
     }
 
     private static func unique(_ keys: [String]) -> [String] {

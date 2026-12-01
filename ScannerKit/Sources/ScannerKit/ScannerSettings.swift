@@ -134,6 +134,6 @@ public struct LearnedIssuer: Equatable, Sendable, Codable {
 
     /// The web domain or company number the issuer is recognized by, when there is one.
     public var recognizedBy: String? {
-        keys.first { $0.contains(".") || $0.contains(where: \.isNumber) }
+        keys.first { !IssuerKeys.isContextKey($0) && ($0.contains(".") || $0.contains(where: \.isNumber)) }
     }
 }
