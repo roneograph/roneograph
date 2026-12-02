@@ -42,27 +42,47 @@ final class ScanStoreTests {
         try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: json.path(percentEncoded: false))
         defer { try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: json.path(percentEncoded: false)) }
 
-        store.deleteUnsavedScans(keeping: [])
+        store.deleteUnreadableScans(keeping: [])
         #expect(FileManager.default.fileExists(atPath: json.path(percentEncoded: false)))
     }
 
-    @Test func deletesOnlyTheFoldersOfScansNeverSavedUntilAllAreDeleted() throws {
-        let scan = Scan(name: "Invoice")
-        try store.save(scan)
-        let json = store.directory(of: scan.id).appending(path: "scan.json")
-        var object = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: json)) as? [String: Any])
-        object["title"] = nil
-        try JSONSerialization.data(withJSONObject: object).write(to: json)
+    @Test func deletesTheScansItCannotOpenWithTheirPDF() throws {
+        let readable = Scan(name: "Water bill")
+        try store.save(readable)
+        try Data("%PDF".utf8).write(to: store.pdfURL(of: readable))
+        let olderFormat = try saveInOlderFormat(Scan(name: "Invoice"))
+        let olderFormatSharingAName = try saveInOlderFormat(Scan(name: "water bill"))
+        let corrupt = UUID()
+        try store.savePhoto(Data(count: 10), scanID: corrupt, pageID: UUID())
+        try Data("{".utf8).write(to: store.directory(of: corrupt).appending(path: "scan.json"))
         let unsaved = UUID()
         try store.savePhoto(Data(count: 10), scanID: unsaved, pageID: UUID())
         let kept = UUID()
         try store.savePhoto(Data(count: 10), scanID: kept, pageID: UUID())
 
-        store.deleteUnsavedScans(keeping: [kept])
-        #expect(store.all().isEmpty)
-        #expect(FileManager.default.fileExists(atPath: json.path(percentEncoded: false)))
-        #expect(!FileManager.default.fileExists(atPath: store.directory(of: unsaved).path(percentEncoded: false)))
-        #expect(FileManager.default.fileExists(atPath: store.directory(of: kept).path(percentEncoded: false)))
+        store.deleteUnreadableScans(keeping: [kept])
+        #expect(store.all().map(\.id) == [readable.id])
+        #expect(exists(store.pdfURL(of: readable)))
+        #expect(!exists(store.pdfURL(of: olderFormat)))
+        #expect(!exists(store.directory(of: olderFormat.id)))
+        #expect(!exists(store.directory(of: olderFormatSharingAName.id)))
+        #expect(!exists(store.directory(of: corrupt)))
+        #expect(!exists(store.directory(of: unsaved)))
+        #expect(exists(store.directory(of: kept)))
+    }
+
+    private func saveInOlderFormat(_ scan: Scan) throws -> Scan {
+        try store.save(scan)
+        try Data("%PDF".utf8).write(to: store.pdfURL(of: scan))
+        let json = store.directory(of: scan.id).appending(path: "scan.json")
+        var object = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: json)) as? [String: Any])
+        object["title"] = nil
+        try JSONSerialization.data(withJSONObject: object).write(to: json)
+        return scan
+    }
+
+    private func exists(_ url: URL) -> Bool {
+        FileManager.default.fileExists(atPath: url.path(percentEncoded: false))
     }
 
     @Test func picksAnAvailableName() throws {

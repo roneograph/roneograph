@@ -84,11 +84,11 @@ public final class AppModel {
     /// How long a scan stays on this iPhone once it was archived or shared.
     public static let sentScanLifetime: TimeInterval = 24 * 60 * 60
 
-    /// Deletes the folders of scans never saved and the scans sent longer ago than `sentScanLifetime`, except the one open in Review or in the camera, then reloads the list.
-    /// A scan never sent is never deleted: it is the only copy of the document; nor is one on its way to Paperless, whatever sent it before.
+    /// Deletes the scans this version cannot open and the scans sent longer ago than `sentScanLifetime`, except the one open in Review or in the camera, then reloads the list.
+    /// A scan never sent is otherwise never deleted: it is the only copy of the document; nor is one on its way to Paperless, whatever sent it before.
     public func refresh() {
         reload()
-        store.deleteUnsavedScans(keeping: Set(models.keys))
+        store.deleteUnreadableScans(keeping: Set(models.keys))
         let cutoff = now().addingTimeInterval(-Self.sentScanLifetime)
         delete(Set(scans.filter { scan in
             guard let sent = scan.sent, scan.archiving?.isInProgress != true else { return false }

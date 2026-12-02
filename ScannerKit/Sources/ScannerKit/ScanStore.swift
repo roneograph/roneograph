@@ -56,13 +56,32 @@ public struct ScanStore: Sendable {
         folders().compactMap(read).sorted { $0.created > $1.created }
     }
 
-    /// Deletes the scan folders without a scan.json, as left when the app quits before a scan is first saved, except the kept ones.
-    /// A scan.json that cannot be decoded, as one written by another version of the app, or read for now, as while the iPhone is locked, is kept.
-    public func deleteUnsavedScans(keeping kept: Set<UUID>) {
-        for folder in folders() where !FileManager.default.fileExists(atPath: folder.appending(path: "scan.json").path(percentEncoded: false)) {
+    /// Deletes the scans this version cannot open, with their PDF, except the kept ones: a folder without a scan.json,
+    /// as left when the app quits before a scan is first saved, or with one it cannot decode, as one written by another version.
+    /// A scan.json that cannot be read for now, as while the iPhone is locked, is kept.
+    public func deleteUnreadableScans(keeping kept: Set<UUID>) {
+        let names = Set(all().map { $0.name.lowercased() })
+        for folder in folders() {
             guard let id = UUID(uuidString: folder.lastPathComponent), !kept.contains(id) else { continue }
+            let json: Data?
+            do {
+                json = try Data(contentsOf: folder.appending(path: "scan.json"))
+            } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
+                json = nil
+            } catch {
+                continue
+            }
+            if let json, decode(json) != nil { continue }
+            if let name = json.flatMap(storedName), !names.contains(name.lowercased()) {
+                try? FileManager.default.removeItem(at: documentsDirectory.appending(path: "\(name).pdf"))
+            }
             try? FileManager.default.removeItem(at: folder)
         }
+    }
+
+    private func storedName(_ json: Data) -> String? {
+        struct Stored: Decodable { var name: String }
+        return try? JSONDecoder().decode(Stored.self, from: json).name
     }
 
     private func folders() -> [URL] {

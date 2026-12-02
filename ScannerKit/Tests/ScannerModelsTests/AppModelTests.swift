@@ -567,8 +567,8 @@ struct AppModelTests {
         #expect(app.model(for: reviewed.id) == nil)
     }
 
-    /// The folders of scans never saved used to stay when sent scans were kept forever.
-    @Test func everyRefreshDeletesOnlyTheFoldersOfScansNeverSaved() throws {
+    /// Scans written by another version used to stay hidden on the iPhone for good, out of reach of every deletion.
+    @Test func everyRefreshDeletesTheScansThisVersionCannotOpen() throws {
         let fixture = try Fixture()
         var notSent = Scan(name: "Bill")
         notSent.pages = [ScanPage(quad: nil, analysis: .sample)]
@@ -582,8 +582,8 @@ struct AppModelTests {
 
         app.refresh()
         #expect(!exists(unsaved))
-        #expect(exists(olderFormat))
-        #expect(exists(corrupt))
+        #expect(!exists(olderFormat))
+        #expect(!exists(corrupt))
         #expect(exists(processing))
         #expect(app.scans.map(\.id) == [notSent.id])
     }
