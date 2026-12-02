@@ -166,6 +166,42 @@ struct DocumentDateTests {
         #expect(dates([text]) == [nil, nil])
     }
 
+    @Test(arguments: [
+        ["Gulf Breeze Bakery", "418 Harbor Lane", "Pensacola, FL 32501", "(850) 555-0142", "12/01/2026 07:24 PM", "Total 18.40"],
+        ["Gulf Breeze Bakery", "418 Harbor Lane", "PENSACOLA FL 32501", "12/01/2026 07:24 PM", "Total 18.40"],
+        ["Gulf Breeze Bakery", "Call us 850-555-0142", "12/01/2026 07:24 PM", "Total 18.40"],
+    ])
+    func readsAnAmericanPageMonthFirstOnADayFirstDevice(texts: [String]) {
+        #expect(date(texts, monthFirst: false) == "2026-12-01")
+    }
+
+    @Test(arguments: [
+        ["Boulangerie des Tilleuls", "Facture du 03/04/2026", "Merci de votre visite et à bientôt dans notre boutique", "Total TTC 12,50"],
+        ["Panadería del Puerto", "Factura con fecha 03/04/2026", "Gracias por su visita, esperamos verle pronto en nuestra tienda", "Total 12,50"],
+        ["Riverside Books", "Receipt 03/04/2026", "Total 12.50 €"],
+        ["Riverside Books", "14 Kingsway, London WC2B 6XF", "Receipt 03/04/2026", "Total 12.50"],
+    ])
+    func readsAPageFromADayFirstCountryDayFirstOnAMonthFirstDevice(texts: [String]) {
+        #expect(date(texts, monthFirst: true) == "2026-04-03")
+    }
+
+    @Test func aDateReadOnlyOneWayTellsHowThePageWritesTheOthers() {
+        #expect(date(["Invoice date: 03/04/2026", "Due date: 04/18/2026"], monthFirst: false) == "2026-03-04")
+        #expect(date(["Invoice date: 03/04/2026", "Due date: 18/04/2026"], monthFirst: true) == "2026-04-03")
+        #expect(date(["Pensacola, FL 32501", "(850) 555-0142", "Invoice date: 03/04/2026", "Due date: 18/04/2026"], monthFirst: true) == "2026-04-03")
+    }
+
+    @Test(arguments: [false, true])
+    func keepsTheDeviceOrderOnAnEnglishPageWithoutClues(monthFirst: Bool) {
+        let texts = ["Riverside Books", "Receipt", "Date: 03/04/2026", "Thank you for shopping with us", "Total 18.40"]
+        #expect(date(texts, monthFirst: monthFirst) == (monthFirst ? "2026-03-04" : "2026-04-03"))
+    }
+
+    private func date(_ texts: [String], monthFirst: Bool) -> String? {
+        let lines = texts.enumerated().map { TextLine(text: $1, frame: CGRect(x: 0.1, y: 0.1 + Double($0) * 0.03, width: 0.5, height: 0.011)) }
+        return DocumentDetector(monthFirst: monthFirst).detect(lines: lines).details.date.map(FileNamer.isoDate)
+    }
+
     /// The date read from the lines stacked from `top`, then from the same lines in reverse order.
     private func dates(_ texts: [String], top: Double = 0.1) -> [String?] {
         [texts, texts.reversed()].map { texts in

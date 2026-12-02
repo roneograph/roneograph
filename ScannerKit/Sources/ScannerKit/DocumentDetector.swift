@@ -4,7 +4,7 @@ import NaturalLanguage
 
 /// Reads the details of a document from the text of its first page, with rules only: the same page always gives the same details.
 public struct DocumentDetector: Sendable {
-    /// Reads 03/04/2026 as March 4 instead of April 3.
+    /// Reads 03/04/2026 as March 4 instead of April 3 on a page that tells nothing of how it writes dates.
     public var monthFirst: Bool
     /// The user's time zone: a printed date is kept as that day there, as dates are shown and named.
     public var timeZone: TimeZone
@@ -832,9 +832,10 @@ public struct DocumentDetector: Sendable {
     }
 
     func date(in page: Page) -> Date? {
+        let monthFirst = Self.isMonthFirst(page) ?? monthFirst
         var best: FoundDate?
         for line in page.lines where !line.isOwn {
-            for found in dates(on: line, page: page) where best.map({ found.evidence > $0.evidence }) ?? true {
+            for found in dates(on: line, page: page, monthFirst: monthFirst) where best.map({ found.evidence > $0.evidence }) ?? true {
                 best = found
             }
         }
@@ -842,13 +843,13 @@ public struct DocumentDetector: Sendable {
     }
 
     /// A date with another one right under it is a row of a table of dates, as the operations of a statement, not the date of the document.
-    private func isDateColumn(under line: Line, page: Page) -> Bool {
+    private func isDateColumn(under line: Line, page: Page, monthFirst: Bool) -> Bool {
         page.lines.contains { other in
             page.line(over: other)?.frame == line.frame && !Self.dateMatches(in: other.folded, monthFirst: monthFirst, timeZone: timeZone).isEmpty
         }
     }
 
-    private func dates(on line: Line, page: Page) -> [FoundDate] {
+    private func dates(on line: Line, page: Page, monthFirst: Bool) -> [FoundDate] {
         let text = line.folded
         let matches = Self.dateMatches(in: text, monthFirst: monthFirst, timeZone: timeZone)
         return matches.enumerated().compactMap { index, match in
@@ -861,7 +862,7 @@ public struct DocumentDetector: Sendable {
             let prefix = text[text.startIndex..<(isPeriodEnd ? matches[0].range.lowerBound : match.range.lowerBound)]
             let field = Self.trimmed(prefix.split(omittingEmptySubsequences: false, whereSeparator: { "·|".contains($0) }).last ?? "")
             var label = Self.starts(with: Self.dateFieldLabels, field) ? field : Self.trimmed(prefix)
-            if label.isEmpty, let header = page.line(over: line).map({ Self.trimmed(Substring($0.folded)) }), DocumentVocabulary.dateNouns.contains(header), !isDateColumn(under: line, page: page) {
+            if label.isEmpty, let header = page.line(over: line).map({ Self.trimmed(Substring($0.folded)) }), DocumentVocabulary.dateNouns.contains(header), !isDateColumn(under: line, page: page, monthFirst: monthFirst) {
                 label = header
             } else if label.isEmpty, let neighbor = page.neighbor(of: line, toTheRight: false) {
                 label = Self.trimmed(Substring(neighbor.folded))
@@ -897,6 +898,40 @@ public struct DocumentDetector: Sendable {
             }
             return FoundDate(date: match.date, evidence: evidence)
         }
+    }
+
+    /// Whether the page writes 03/04/2026 month first: told by its dates that can be read only one way, as 11/30/2026 or 25/11/2026,
+    /// else by more clues of the United States than of a country writing the day first; nil when the page tells nothing.
+    /// English alone tells nothing: the United Kingdom, Ireland, Australia and India write the day first.
+    static func isMonthFirst(_ page: Page) -> Bool? {
+        let text = page.lines.map(\.text).joined(separator: "\n")
+        let whole = NSRange(text.startIndex..., in: text)
+        var proofs = 0
+        for result in numericDate.matches(in: text, range: whole) {
+            let groups = (1..<result.numberOfRanges).map { Range(result.range(at: $0), in: text).map { String(text[$0]) } ?? "" }
+            guard groups[1] != ".", groups[1] != "-" || groups[3].count == 4, let a = Int(groups[0]), let b = Int(groups[2]), a > 0, b > 0 else { continue }
+            if (13...31).contains(a), b <= 12 { proofs -= 1 } else if (13...31).contains(b), a <= 12 { proofs += 1 }
+        }
+        if proofs != 0 { return proofs > 0 }
+        let hasUSAddress = usAddress.matches(in: text, range: whole).contains { result in
+            Range(result.range(at: 1), in: text).map { DocumentVocabulary.usStates.contains(String(text[$0])) } == true
+        }
+        let usClues = [hasUSAddress, usPhone.firstMatch(in: text, range: whole) != nil].count { $0 }
+        let dayFirstClues = [postcode.firstMatch(in: text, range: whole) != nil, text.contains("€"), isInDayFirstLanguage(text)].count { $0 }
+        return usClues == dayFirstClues ? nil : usClues > dayFirstClues
+    }
+
+    private static let usAddress = try! NSRegularExpression(pattern: #"\b([A-Z]{2}),? +[0-9]{5}(?:-[0-9]{4})?(?![\d\-])"#)
+    private static let usPhone = try! NSRegularExpression(pattern: #"(?<![\d\-])(?:\([0-9]{3}\) ?|[0-9]{3}-)[0-9]{3}-[0-9]{4}(?![\d\-])"#)
+    private static let dayFirstLanguages: Set<NLLanguage> = [
+        .french, .german, .spanish, .italian, .catalan, .portuguese, .dutch, .danish, .swedish, .norwegian, .finnish, .polish, .czech, .slovak,
+        .romanian, .croatian, .greek, .turkish, .russian, .ukrainian,
+    ]
+
+    private static func isInDayFirstLanguage(_ text: String) -> Bool {
+        let recognizer = NLLanguageRecognizer()
+        recognizer.processString(text)
+        return recognizer.dominantLanguage.map(dayFirstLanguages.contains) == true
     }
 
     /// "Lyon, le", "Leipzig, den", "En Madrid, a", "Bologna,"; a plain "Le" or "Date" before the date counts as much.
