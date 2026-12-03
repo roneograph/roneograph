@@ -193,6 +193,18 @@ struct DocumentDetectorTests {
         #expect(detector.detect(lines: Array(lines.dropFirst()), aspectRatio: 0.36).details.issuer == nil)
     }
 
+    @Test func leavesTheLabelsOfATaxiMeterOutOfTheIssuers() {
+        let left: [(String, Double, Double)] = [
+            ("Recu", 0.03, 0.15), ("HORODATEUR ACTIF", 0.06, 0.53), ("Stationnement N°:", 0.08, 0.56), ("40871", 0.095, 0.18),
+            ("Hor. N° :", 0.11, 0.24), ("TAXI N°:", 0.13, 0.27), ("IMMAT:", 0.15, 0.22), ("TAXI PARISIEN", 0.18, 0.45),
+            ("Client:", 0.22, 0.2), ("Départ:", 0.24, 0.2), ("Arrivée:", 0.26, 0.2), ("Durée:", 0.28, 0.2),
+        ]
+        let right: [(String, Double, Double)] = [("14.03.26", 0.03, 0.29), ("140871", 0.105, 0.21), ("40871", 0.13, 0.18), ("FX-305-KD", 0.15, 0.32)]
+        let lines = left.map { TextLine(text: $0, frame: CGRect(x: 0.09, y: $1, width: $2, height: 0.018)) }
+            + right.map { TextLine(text: $0, frame: CGRect(x: 0.92 - $2, y: $1, width: $2, height: 0.018)) }
+        #expect(detector.detect(lines: lines, aspectRatio: 0.4).details.issuer == "Taxi Parisien")
+    }
+
     @Test(arguments: ["Tavolo 4", "Table 12", "Mesa 3"])
     func neverTakesALabelWithItsNumberAsTheIssuer(text: String) {
         let lines = [line(text, y: 0.12), line("Lorem ipsum", y: 0.5), line("Dolor sit amet", y: 0.52)]
