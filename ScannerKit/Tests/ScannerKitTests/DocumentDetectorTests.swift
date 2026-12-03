@@ -357,6 +357,21 @@ struct DocumentDetectorTests {
         #expect(detector.detect(lines: lines).details.issuer == "Kraftwerke Lindau")
     }
 
+    @Test(arguments: [("JUNIPFR", 0.03), ("JUNIPER", 0.02)])
+    func takesThePrintedNameUnderThePiecesOfItsLogo(topPiece: String, nameHeight: Double) {
+        let lines = [
+            TextLine(text: topPiece, frame: CGRect(x: 0.37, y: 0.01, width: 0.27, height: 0.035)),
+            TextLine(text: "EST", frame: CGRect(x: 0.2, y: 0.064, width: 0.08, height: 0.012)),
+            TextLine(text: "AVENUE 19", frame: CGRect(x: 0.32, y: 0.05, width: 0.46, height: 0.036)),
+            TextLine(text: "BAKERY", frame: CGRect(x: 0.37, y: 0.087, width: 0.26, height: 0.036)),
+            TextLine(text: "Juniper Avenue Bakery", frame: CGRect(x: 0.2, y: 0.139, width: 0.6, height: nameHeight)),
+            TextLine(text: "482 W Juniper Ave", frame: CGRect(x: 0.32, y: 0.17, width: 0.33, height: 0.018)),
+            TextLine(text: "Lakeview OR 97630", frame: CGRect(x: 0.3, y: 0.19, width: 0.37, height: 0.018)),
+            TextLine(text: "555-014-7700", frame: CGRect(x: 0.36, y: 0.21, width: 0.26, height: 0.016)),
+        ] + (0..<8).map { line("Lorem ipsum \($0)", y: 0.3 + Double($0) * 0.02, height: 0.016) }
+        #expect(detector.detect(lines: lines).details.issuer == "Juniper Avenue Bakery")
+    }
+
     @Test func keepsALargeNameApartFromASmallerLineUnderIt() {
         let lines = [line("Northwind Power", y: 0.04, height: 0.03), line("Energy Services", y: 0.071, height: 0.016), line("Lorem ipsum", y: 0.5), line("Dolor sit amet", y: 0.52)]
         #expect(detector.detect(lines: lines).details.issuer == "Northwind Power")

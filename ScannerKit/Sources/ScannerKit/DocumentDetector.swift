@@ -334,6 +334,11 @@ public struct DocumentDetector: Sendable {
         page.lines.contains { isRightUnder($0, line) && isAddress($0) }
     }
 
+    /// A name set right over the number and street, as "Juniper Avenue Bakery" over "482 W Juniper Ave", even when it reads like a street.
+    private static func isOverAStreet(_ line: Line, on page: Page) -> Bool {
+        page.lines.contains { isRightUnder($0, line) && $0.text.first?.isNumber == true && $0.words.contains { DocumentVocabulary.streetWords.contains($0.undottedKey) } }
+    }
+
     /// A street or a postcode and city: "12 rue des Lilas", "75011 PARIS", "Bramford BR4 7QT".
     static func isAddress(_ line: Line) -> Bool {
         let text = line.text
@@ -491,7 +496,7 @@ public struct DocumentDetector: Sendable {
             if startsLikeRecipient(line) || isGreeting(line, on: page) || startsWithConnector(line) || addressesTheReader(line) { return false }
             if isHeadingOrLabel(line) && !isCompanyName(line, evidence: evidence) { return false }
             let name = issuerName(of: line)
-            if isAddress(line) && !page.isLarge(line) || name.isEmpty || isGeneric(name) { return false }
+            if isAddress(line) && !page.isLarge(line) && !isOverAStreet(line, on: page) || name.isEmpty || isGeneric(name) { return false }
             return !indices.contains { index in
                 clues[index].contains { match in
                     switch match.tag.evidence {
@@ -695,6 +700,7 @@ public struct DocumentDetector: Sendable {
             ]
             return (line, prominence + bonuses.reduce(0, +), bonuses.contains { $0 > 0 } || page.isLarge(line))
         }
+        scored = absorbingFragments(scored, page: page)
         let ranked = scored.map(\.score).sorted(by: >)
         if ranked.count >= 2, ranked[0] - ranked[1] < 1 {
             let organizations = Self.organizations(in: page)
@@ -708,6 +714,32 @@ public struct DocumentDetector: Sendable {
         }
         guard let best = scored.max(by: { $0.score < $1.score }), best.isLikely || legalName == nil else { return legalName?.name }
         return issuerName(of: best.line)
+    }
+
+    /// The pieces of a logo over the printed name, as "JUNIPER" and "BAKERY" over "Juniper Avenue Bakery": large candidates above a fuller one set right under the logo,
+    /// holding together at least two of its words and no other, add their scores to it and leave. A single word over a longer line is more often a brand over a branch.
+    private static func absorbingFragments(_ scored: [(line: Line, score: Double, isLikely: Bool)], page: Page) -> [(line: Line, score: Double, isLikely: Bool)] {
+        var result = scored.sorted { $0.line.frame.minY < $1.line.frame.minY }
+        let words = { (line: Line) in Set(line.words.map(\.key).filter { $0.contains(where: \.isLetter) }) }
+        let isPiece = { (line: Line, name: Set<String>) in page.isLarge(line) && !words(line).isEmpty && words(line).isStrictSubset(of: name) }
+        var index = 0
+        while index < result.count {
+            let line = result[index].line
+            let name = words(line)
+            let isUnderTheLogo = page.lines.contains { piece in
+                let gap = line.frame.minY - piece.frame.maxY
+                return isPiece(piece, name) && gap > -piece.frame.height * 0.5 && gap < piece.frame.height
+            }
+            let fragments = result.indices.filter { $0 < index && isPiece(result[$0].line, name) }
+            if isUnderTheLogo, fragments.map({ words(result[$0].line) }).reduce(Set(), { $0.union($1) }).count >= 2 {
+                result[index].score += fragments.map { result[$0].score }.reduce(0, +)
+                result[index].isLikely = result[index].isLikely || fragments.contains { result[$0].isLikely }
+                for fragment in fragments.reversed() { result.remove(at: fragment) }
+                index -= fragments.count
+            }
+            index += 1
+        }
+        return result
     }
 
     private static let linkingWords: Set<String> = ["&", "a", "et", "und", "and", "e", "y"]
