@@ -2,7 +2,7 @@ import Foundation
 
 /// How the issuer read on a page is recognized on the next documents; kept as read, whatever the user corrects.
 public struct IssuerKeys: Equatable, Sendable, Codable {
-    /// Web or email domains and company identifiers on the page, the domains made of the issuer's name first.
+    /// Web or email domains and company identifiers on the page; only the domains made of the issuer's name when there are some.
     public var evidence: [String]
     public var issuer: String?
     /// The issuer the layout told, when a known issuer shown on the page took its place.

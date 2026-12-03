@@ -1151,7 +1151,7 @@ struct ScanModelTests {
 
         let mixed = await scan(reading: ["Quayside Gallery", "Brindlemoor", "www.quaysidegallery.com · www.brindlemoor.com"], in: fixture)
         try #require(mixed.scan.details.issuer == "Brindlemoor")
-        try #require(Set(mixed.scan.issuerKeys.evidence) == ["quaysidegallery.com", "brindlemoor.com"])
+        try #require(mixed.scan.issuerKeys.evidence == ["brindlemoor.com"])
         #expect(mixed.scan.details.documentType == .medical)
         mixed.setDetails(DocumentDetails(documentType: .invoice, issuer: mixed.scan.details.issuer, date: mixed.scan.details.date))
         #expect(fixture.settings.learnedIssuer(for: ["brindlemoor.com"])?.keys.contains("quaysidegallery.com") == false)

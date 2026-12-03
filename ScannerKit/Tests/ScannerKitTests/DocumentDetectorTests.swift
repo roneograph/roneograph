@@ -571,6 +571,26 @@ struct DocumentDetectorTests {
         #expect(detected.issuerKeys == ["maison-ferlac.fr", "maison ferlac"])
     }
 
+    @Test func leavesOtherDomainsOutOfTheKeysNextToTheIssuersOwn() {
+        let lines = [
+            line("Trattoria Ombrina", y: 0.04, height: 0.02),
+            line("www.trattoria-ombrina.fr", y: 0.07),
+            line("Lorem ipsum", y: 0.5),
+            line("SIRET 123 456 789 00012", y: 0.9),
+            line("Caisse Tillmark · TILLMARKPOS.COM", y: 0.95),
+        ]
+        let detected = detector.detect(lines: lines)
+        #expect(detected.details.issuer == "Trattoria Ombrina")
+        #expect(detected.issuerEvidence == ["trattoria-ombrina.fr", "123456789"])
+    }
+
+    @Test func keepsADomainOfTheFooterThatIsNotTheIssuersWhenItIsTheOnlyOne() {
+        let lines = [line("Atelier Nord", y: 0.04, height: 0.02), line("Lorem ipsum", y: 0.5), line("Une marque du groupe Ferlac · www.groupe-ferlac.fr", y: 0.95)]
+        let detected = detector.detect(lines: lines)
+        #expect(detected.details.issuer == "Atelier Nord")
+        #expect(detected.issuerEvidence == ["groupe-ferlac.fr"])
+    }
+
     @Test func keepsTheSecondLevelOfADomain() {
         let lines = [line("Harbour Tea", y: 0.04, height: 0.02), line("Lorem ipsum", y: 0.5), line("www.shop.harbourtea.co.uk · orders@harbourtea.co.uk", y: 0.95)]
         #expect(detector.detect(lines: lines).issuerKeys == ["harbourtea.co.uk", "harbour tea"])

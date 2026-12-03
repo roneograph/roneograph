@@ -36,10 +36,11 @@ struct IssuerEvidence {
         }
     }
 
-    /// Domains that match the issuer first, then the other domains of the header and footer, then identifiers.
+    /// The domains that match the issuer, or the domains of the header and footer when none does, then identifiers:
+    /// next to the issuer's own domain, another one is a supplier's, such as the till software printed on a receipt.
     func keys(for issuer: String?) -> [String] {
         let matching = domains.filter { DocumentDetector.domain($0.domain, matches: issuer ?? "") }
-        let others = domains.filter { $0.isInHeaderOrFooter && !DocumentDetector.domain($0.domain, matches: issuer ?? "") }
+        let others = matching.isEmpty ? domains.filter(\.isInHeaderOrFooter) : []
         return (matching + others).map(\.domain) + identifiers
     }
 
