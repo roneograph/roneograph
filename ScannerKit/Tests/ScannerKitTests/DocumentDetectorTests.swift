@@ -918,6 +918,11 @@ struct DocumentDetectorTests {
         #expect(detected.details.number == number)
     }
 
+    @Test func readsANumberAloneAfterAHashOnAReceipt() {
+        let lines = restaurantReceipt(header: ["Table 4/1", "Guests: 4"]) + [line("#30047", y: 0.16)]
+        #expect(detector.detect(lines: lines).details.number == "30047")
+    }
+
     @Test func readsTheOrderNumberNextToAnEmptyCheckLabel() {
         let lines = restaurantReceipt(header: ["Table 12"]) + [
             TextLine(text: "Check:", frame: CGRect(x: 0.02, y: 0.16, width: 0.12, height: 0.011)),

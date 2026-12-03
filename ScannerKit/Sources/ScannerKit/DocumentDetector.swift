@@ -150,16 +150,20 @@ public struct DocumentDetector: Sendable {
             }
         }
 
-        /// "N°:FA-1" becomes "N° : FA-1", so labels and values stay apart; times such as 18:42 are kept.
+        /// "N°:FA-1" becomes "N° : FA-1" and "#30047" becomes "# 30047", so labels, markers and values stay apart; times such as 18:42 are kept.
         static func separatingColons(_ text: String) -> String {
             var result = ""
             var previous: Character?
+            var beforePrevious: Character?
             for character in text {
                 if character == ":", let previous, !previous.isNumber {
                     result += " : "
+                } else if character.isNumber, previous == "#", beforePrevious?.isWhitespace ?? true {
+                    result += " \(character)"
                 } else {
                     result.append(character)
                 }
+                beforePrevious = previous
                 previous = character
             }
             return result
