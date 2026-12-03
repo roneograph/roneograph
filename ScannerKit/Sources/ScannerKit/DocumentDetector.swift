@@ -406,9 +406,14 @@ public struct DocumentDetector: Sendable {
         uniqueKeysWithValues: DocumentVocabulary.entries.map { ($0.documentType, Phrases($0.numberLabels.map { (Phrase($0), true) })) }
     )
 
+    private static let weakNumberLabels: [DocumentType?: Phrases<Bool>] = Dictionary(
+        uniqueKeysWithValues: DocumentVocabulary.entries.map { ($0.documentType, Phrases($0.weakNumberLabels.map { (Phrase($0), true) })) }
+    )
+
     private static let allNumberLabels = Phrases(DocumentVocabulary.entries.flatMap(\.numberLabels).map { (Phrase($0), true) })
 
-    /// The reference next to a label of the document type (of any document type for letters and other documents), after the title, or next to a customer or file reference.
+    /// The reference next to a label of the document type (of any document type for letters and other documents), after the title,
+    /// next to another reference above the amounts, as the order number of a receipt, or next to a customer or file reference.
     static func number(in page: Page, kind: Kind) -> String? {
         let labels = [.letter, .other].contains(kind.documentType) ? allNumberLabels : numberLabels[kind.documentType] ?? Phrases([])
         for line in page.lines where !line.isOwn {
@@ -419,6 +424,12 @@ public struct DocumentDetector: Sendable {
         for (line, clues) in zip(page.lines, kind.clues) where isTitleLike(line, on: page) {
             for match in clues where isTitle(match.tag, of: kind.documentType) {
                 if let value = value(after: match.range.upperBound, in: line, page: page, sameLineOnly: true) { return value }
+            }
+        }
+        let amountsTop = page.lines.filter { $0.role == .amountRow || isAmount($0.text) }.map(\.frame.minY).min() ?? 1
+        for line in page.lines where !line.isOwn && line.frame.maxY <= amountsTop {
+            for match in (weakNumberLabels[kind.documentType] ?? Phrases([])).matches(in: line) {
+                if let value = value(after: match.range.upperBound, in: line, page: page), !isAmount(value) { return value }
             }
         }
         for line in page.lines where !line.isOwn {

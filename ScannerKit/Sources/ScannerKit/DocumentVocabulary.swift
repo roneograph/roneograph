@@ -15,6 +15,8 @@ enum DocumentVocabulary {
         var labels: [String] = []
         /// Labels followed by the reference number of the document.
         var numberLabels: [String] = []
+        /// Labels of another reference, such as the order number of a receipt, read only above the amounts when the document shows none of its own.
+        var weakNumberLabels: [String] = []
     }
 
     static let entries: [Entry] = [
@@ -72,7 +74,8 @@ enum DocumentVocabulary {
             numberLabels: [
                 "receipt n°", "receipt number", "ticket n°", "n° de ticket", "beleg-nr", "belegnummer", "bon n°", "^n°", "documento n°", "scontrino n°",
                 "ricevuta n°", "transaction n°",
-            ]
+            ],
+            weakNumberLabels: ["order", "order n°", "order number", "order id", "^check", "check n°", "check number", "check id"]
         ),
         Entry(
             documentType: .quote,

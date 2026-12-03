@@ -877,6 +877,51 @@ struct DocumentDetectorTests {
         #expect(detector.detect(lines: [line("FACTURE", y: 0.2, height: 0.02), line("N° de facture : 1 234,50 €", y: 0.25)]).details.number == nil)
     }
 
+    /// A restaurant receipt with `header` under its name, then its items and totals, each with its amount on the right.
+    private func restaurantReceipt(header: [String], footer: [(String, String)] = []) -> [TextLine] {
+        let rows = [("Soda", "4.00"), ("Pad Thai", "20.95"), ("Total:", "24.95"), ("Check Total:", "24.95")] + footer
+        return [line("Harbor Lantern Cafe", y: 0.05, height: 0.02), line("Server: Dana", y: 0.1)]
+            + header.enumerated().map { line($1, y: 0.12 + Double($0) * 0.02) }
+            + rows.enumerated().flatMap { index, row in
+                let y = 0.3 + Double(index) * 0.02
+                return [TextLine(text: row.0, frame: CGRect(x: 0.1, y: y, width: 0.3, height: 0.011)), TextLine(text: row.1, frame: CGRect(x: 0.75, y: y, width: 0.1, height: 0.011))]
+                    .filter { !$0.text.isEmpty }
+            }
+            + [line("Thank you for dining with us", y: 0.6)]
+    }
+
+    @Test(arguments: [
+        ("Order: 5512089431", "5512089431"),
+        ("Order: 2026-12-0947/1", "2026-12-0947/1"),
+        ("Check Number: 2026-12-0947/1", "2026-12-0947/1"),
+        ("Order #A-2291", "A-2291"),
+        ("Check #4471", "4471"),
+    ])
+    func readsTheOrderOrCheckNumberOfARestaurantReceipt(label: String, number: String) {
+        let detected = detector.detect(lines: restaurantReceipt(header: ["Table 12", label]))
+        #expect(detected.details.documentType == .receipt)
+        #expect(detected.details.number == number)
+    }
+
+    @Test func readsTheOrderNumberNextToAnEmptyCheckLabel() {
+        let lines = restaurantReceipt(header: ["Table 12"]) + [
+            TextLine(text: "Check:", frame: CGRect(x: 0.02, y: 0.16, width: 0.12, height: 0.011)),
+            TextLine(text: "Order: 5512089431", frame: CGRect(x: 0.42, y: 0.16, width: 0.35, height: 0.011)),
+        ]
+        #expect(detector.detect(lines: lines).details.number == "5512089431")
+    }
+
+    @Test func prefersTheReceiptNumberToTheOrderNumber() {
+        let lines = restaurantReceipt(header: ["Order: 5512089431", "Receipt no. R-88213"])
+        #expect(detector.detect(lines: lines).details.number == "R-88213")
+    }
+
+    @Test func ignoresAPaymentByCheckAsTheNumberOfAReceipt() {
+        #expect(detector.detect(lines: restaurantReceipt(header: ["Table 12"], footer: [("Check #4471", "24.95")])).details.number == nil)
+        #expect(detector.detect(lines: restaurantReceipt(header: ["Table 12"], footer: [("Paid by check no. 4471", "")])).details.number == nil)
+        #expect(detector.detect(lines: restaurantReceipt(header: ["Table 12", "Check: 24.95"])).details.number == nil)
+    }
+
     private func iso(_ date: Date?) -> String? {
         date.map { FileNamer.isoDate($0) }
     }
