@@ -72,6 +72,30 @@ struct DocumentDetectorTests {
         #expect(detector.detect(lines: [line(title, y: 0.2, height: 0.02), line("Lorem ipsum", y: 0.3)]).details.documentType == documentType)
     }
 
+    @Test(arguments: ["DIPLÔME", "Diploma", "Abschlusszeugnis"])
+    func aDiplomaIsACertificate(title: String) {
+        #expect(detector.detect(lines: [line(title, y: 0.2, height: 0.02), line("Lorem ipsum", y: 0.3)]).details.documentType == .certificate)
+    }
+
+    @Test func takesTheMinistryAndNotTheTitleOfADiplomaAsItsIssuer() {
+        let lines = [
+            TextLine(text: "MINISTÈRE DE L'ENSEIGNEMENT AGRICOLE", frame: CGRect(x: 0.31, y: 0.078, width: 0.38, height: 0.028)),
+            TextLine(text: "ACADÉMIE DE RENNES", frame: CGRect(x: 0.41, y: 0.11, width: 0.19, height: 0.028)),
+            TextLine(text: "DIPLÔME", frame: CGRect(x: 0.42, y: 0.154, width: 0.17, height: 0.05)),
+            TextLine(text: "DU BREVET DE TECHNICIEN AGRICOLE", frame: CGRect(x: 0.23, y: 0.209, width: 0.54, height: 0.056)),
+            TextLine(text: "Vu le procès-verbal de l'examen du BREVET DE TECHNICIEN AGRICOLE établi par le président de jury ;", frame: CGRect(x: 0.086, y: 0.302, width: 0.66, height: 0.033)),
+            TextLine(text: "Le diplôme du BREVET DE TECHNICIEN AGRICOLE", frame: CGRect(x: 0.086, y: 0.343, width: 0.34, height: 0.026)),
+            TextLine(text: "est délivré au titre de la session 2026", frame: CGRect(x: 0.086, y: 0.476, width: 0.26, height: 0.022)),
+            TextLine(text: "Fait à QUIMPER, le 9 juillet 2026", frame: CGRect(x: 0.086, y: 0.65, width: 0.2, height: 0.024)),
+            TextLine(text: "N° 20260917364028100042", frame: CGRect(x: 0.81, y: 0.9, width: 0.14, height: 0.014)),
+            TextLine(text: "REPUBLIQUE FRANCAISE", frame: CGRect(x: 0.39, y: 0.936, width: 0.23, height: 0.014)),
+        ]
+        let details = detector.detect(lines: lines).details
+        #expect(details.documentType == .certificate)
+        #expect(details.issuer == "Ministère de l'Enseignement Agricole")
+        #expect(details.number == "20260917364028100042")
+    }
+
     @Test func aCallForFundsOfABuildingIsAnInvoiceNotAQuote() {
         let lines = [
             line("Syndic de copropriété Verdier", y: 0.05, height: 0.02),

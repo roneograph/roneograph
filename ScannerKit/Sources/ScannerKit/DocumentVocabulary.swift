@@ -220,7 +220,7 @@ enum DocumentVocabulary {
                 "certificate", "certificate of completion", "certificat", "certificat de scolarité", "attestation", "attestation de scolarité",
                 "attestation employeur", "attestation sur l'honneur", "relevé de notes", "bescheinigung", "*bescheinigung", "meldebescheinigung",
                 "zertifikat", "urkunde", "meldebestätigung", "certificado", "certificado de empadronamiento", "constancia", "certificato",
-                "certificato di residenza", "attestato",
+                "certificato di residenza", "attestato", "diplôme", "diploma", "zeugnis", "*zeugnis",
             ],
             weakTitles: ["récépissé"],
             labels: [
@@ -230,7 +230,7 @@ enum DocumentVocabulary {
             ],
             numberLabels: [
                 "certificate n°", "certificate number", "n° d'attestation", "numéro d'attestation", "attestation n°", "certificat n°",
-                "bescheinigungsnummer", "zertifikatsnummer", "certificado n°", "número de certificado", "certificato n°", "numero certificato",
+                "bescheinigungsnummer", "zertifikatsnummer", "certificado n°", "número de certificado", "certificato n°", "numero certificato", "^n°",
             ]
         ),
         Entry(
