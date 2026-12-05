@@ -205,6 +205,35 @@ struct DocumentDetectorTests {
         #expect(detector.detect(lines: lines, aspectRatio: 0.4).details.issuer == "Taxi Parisien")
     }
 
+    @Test func leavesTheAmountAndPlaceLabelsOfATaxiReceiptOutOfTheIssuers() {
+        #expect(detector.detect(lines: cardTaxiReceipt, aspectRatio: 0.5).details.issuer == nil)
+        #expect(detector.detect(lines: meterTaxiReceipt, aspectRatio: 0.5).details.issuer == nil)
+    }
+
+    private var cardTaxiReceipt: [TextLine] {
+        let rows: [(String, Double, Double, Double, Float)] = [
+            ("Dara Kem", 0.36, 0.068, 0.25, 0.5), ("18 Av des Tilleuls", 0.065, 0.083, 0.48, 1), ("Torcy-Village 77200", 0.05, 0.102, 0.6, 1),
+            ("France", 0.05, 0.12, 0.17, 1), ("N° du reçu :", 0.05, 0.138, 0.33, 1), ("Date:", 0.05, 0.158, 0.14, 1),
+            ("KQ7TRB52-3071", 0.56, 0.141, 0.36, 0.5), ("03/11/2026 17:42 CET", 0.37, 0.16, 0.54, 1), ("1x", 0.056, 0.196, 0.056, 0.5),
+            ("Montant", 0.17, 0.195, 0.22, 1), ("personnalisé", 0.185, 0.215, 0.33, 1), ("38,50 € A", 0.67, 0.196, 0.25, 1),
+            ("Sous-total", 0.05, 0.251, 0.28, 1), ("38,50 €", 0.73, 0.253, 0.19, 1), ("Total", 0.05, 0.289, 0.15, 1), ("38,50 €", 0.73, 0.289, 0.2, 1),
+            ("Carte", 0.05, 0.33, 0.14, 1), ("38,50 €", 0.72, 0.328, 0.21, 1),
+        ]
+        return rows.map { TextLine(text: $0, frame: CGRect(x: $1, y: $2, width: $3, height: 0.017), confidence: $4) }
+    }
+
+    private var meterTaxiReceipt: [TextLine] {
+        let left = ["N° Stat.:", "N° Immat.:", "N° Reçu:", "Date:", "Départ: 13:49", "Distance:", "Lieu départ:", "Lieu arrivée"]
+        let right = ["30815", "GH-472-TS", "1652", "17/09/2026", "Arrivée: 14:12", "8,4 km", "Melun", "Vaux-le-Pénil"]
+        return [TextLine(text: "KERDAL TAXI", frame: CGRect(x: 0.1, y: 0.03, width: 0.4, height: 0.02), confidence: 0.5)]
+            + left.enumerated().map { TextLine(text: $1, frame: CGRect(x: 0.08, y: 0.1 + Double($0) * 0.02, width: 0.3, height: 0.015)) }
+            + right.enumerated().map { TextLine(text: $1, frame: CGRect(x: 0.6, y: 0.1 + Double($0) * 0.02, width: 0.25, height: 0.015)) }
+            + [
+                TextLine(text: "Total TTC", frame: CGRect(x: 0.08, y: 0.3, width: 0.25, height: 0.015)),
+                TextLine(text: "24,60 €", frame: CGRect(x: 0.7, y: 0.3, width: 0.15, height: 0.015)),
+            ]
+    }
+
     @Test(arguments: ["Tavolo 4", "Table 12", "Mesa 3"])
     func neverTakesALabelWithItsNumberAsTheIssuer(text: String) {
         let lines = [line(text, y: 0.12), line("Lorem ipsum", y: 0.5), line("Dolor sit amet", y: 0.52)]
@@ -500,7 +529,10 @@ struct DocumentDetectorTests {
         #expect(detector.detect(lines: lines).details.issuer == nil)
     }
 
-    @Test(arguments: ["Patient Report", "Exemplaire adhérent", "Suivi de compte", "N° de ligne", "Départ / Arrivée", "Date", "Note d'information"])
+    @Test(arguments: [
+        "Patient Report", "Exemplaire adhérent", "Suivi de compte", "N° de ligne", "Départ / Arrivée", "Date", "Note d'information", "Montant",
+        "Montant personnalisé", "Sous-total", "Amount", "Betrag", "Importe", "Lieu arrivée", "Lieu de départ",
+    ])
     func neverTakesAHeadingOrALabelAsTheIssuer(text: String) {
         let lines = [line(text, y: 0.05, height: 0.025), line("Corvane Analytics", y: 0.1), line("Lorem ipsum", y: 0.5)]
         #expect(detector.detect(lines: lines).details.issuer == "Corvane Analytics")

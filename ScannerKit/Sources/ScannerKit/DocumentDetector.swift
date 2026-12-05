@@ -498,7 +498,7 @@ public struct DocumentDetector: Sendable {
                   !(text.first?.isNumber ?? false), !text.contains("@"), !text.contains(":"), !text.lowercased().contains("www."), IssuerEvidence.domains(in: text).isEmpty,
                   !line.words.isEmpty else { return false }
             if startsLikeRecipient(line) || isGreeting(line, on: page) || startsWithConnector(line) || addressesTheReader(line) { return false }
-            if isHeadingOrLabel(line) && !isCompanyName(line, evidence: evidence) { return false }
+            if isHeadingOrLabel(line) && !isCompanyName(line, evidence: evidence) || continuesALabel(line, on: page) { return false }
             let name = issuerName(of: line)
             if isAddress(line) && !page.isLarge(line) && !isOverAStreet(line, on: page) || name.isEmpty || isGeneric(name) { return false }
             return !indices.contains { index in
@@ -521,6 +521,11 @@ public struct DocumentDetector: Sendable {
         if line.tokens.contains(where: { $0.key.hasPrefix("n°") || $0.text == "/" }) { return true }
         let words = line.words.map { $0.undottedKey.split(separator: "'", maxSplits: 1).last.map(String.init) ?? "" }
         return [words.first, words.last].contains { $0.map(DocumentVocabulary.headingWords.contains) == true }
+    }
+
+    /// "personnalisé" under "Montant": the end of a label wrapped on two lines.
+    private static func continuesALabel(_ line: Line, on page: Page) -> Bool {
+        line.text.first?.isLowercase == true && page.lines.contains { isRightUnder(line, $0) && isHeadingOrLabel($0) }
     }
 
     /// Followed by a legal form on the page: "Page & Fils SARL".

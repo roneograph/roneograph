@@ -388,7 +388,8 @@ enum DocumentVocabulary {
         "convention", "engagement", "liste", "bericht", "zusammenfassung", "ubersicht", "mitteilung", "benachrichtigung", "exemplar", "kopie",
         "datum", "seite", "idnr", "steuernummer", "informe", "resumen", "detalle", "copia", "fecha", "pagina", "rapporto", "riepilogo",
         "dettaglio", "notifica", "information", "informations", "comments", "price", "prix", "ref", "reference", "references", "identification",
-        "destinataire", "mouvement", "intracommunautaire", "horodateur", "stationnement", "immat",
+        "destinataire", "mouvement", "intracommunautaire", "horodateur", "stationnement", "immat", "montant", "amount", "betrag",
+        "importe", "importo", "totale", "subtotal", "sous-total", "lieu", "depart", "arrivee",
     ]
 
     /// Countries and regions as printed in addresses, folded.
