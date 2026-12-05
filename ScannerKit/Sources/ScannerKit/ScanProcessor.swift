@@ -74,16 +74,17 @@ public struct ScanProcessor: Sendable {
     }
 
     /// The details of the document, the words to name it after and the owner it is addressed to, from the text of the page as the PDF has it.
-    public func detectDocument(on page: ScanPage, scanID: UUID, owners: OwnerMatcher = OwnerMatcher(), knownIssuers: KnownIssuers = KnownIssuers()) async throws -> DetectedDocument? {
+    /// `scanned` is when the page was scanned, which tells how a page that tells nothing else writes its dates.
+    public func detectDocument(on page: ScanPage, scanID: UUID, scanned: Date? = nil, owners: OwnerMatcher = OwnerMatcher(), knownIssuers: KnownIssuers = KnownIssuers()) async throws -> DetectedDocument? {
         guard let flat = CIImage(contentsOf: store.flatURL(scanID: scanID, page: page)) else { return nil }
-        return try await detectDocument(on: page, flat: flat, scanID: scanID, owners: owners, knownIssuers: knownIssuers)
+        return try await detectDocument(on: page, flat: flat, scanID: scanID, scanned: scanned, owners: owners, knownIssuers: knownIssuers)
     }
 
     /// The same from the flat page given, as page-cleanup does with pages that do not come from a photo.
-    public func detectDocument(on page: ScanPage, flat: CIImage, scanID: UUID, owners: OwnerMatcher = OwnerMatcher(), knownIssuers: KnownIssuers = KnownIssuers()) async throws -> DetectedDocument {
+    public func detectDocument(on page: ScanPage, flat: CIImage, scanID: UUID, scanned: Date? = nil, owners: OwnerMatcher = OwnerMatcher(), knownIssuers: KnownIssuers = KnownIssuers()) async throws -> DetectedDocument {
         let image = cleaner.render(flat, analysis: page.analysis, look: page.look)
         let lines = try await text(of: page, scanID: scanID, rendered: image)
-        return DocumentDetector().detect(lines: lines, owners: owners, aspectRatio: image.extent.width / image.extent.height, knownIssuers: knownIssuers)
+        return DocumentDetector().detect(lines: lines, owners: owners, aspectRatio: image.extent.width / image.extent.height, knownIssuers: knownIssuers, scanned: scanned)
     }
 
     /// The text of the cleaned page, read once for each way it is cut and turned and kept with the scan; a reading that fails is tried again the next time.

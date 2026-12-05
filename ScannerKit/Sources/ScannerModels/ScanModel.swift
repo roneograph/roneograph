@@ -70,7 +70,7 @@ public final class ScanModel: Identifiable {
         self.settings = settings
         self.now = now
         makePDFData = { scan in try await processor.pdfData(of: scan) }
-        readDocument = { page, scanID, owners, knownIssuers in try await processor.detectDocument(on: page, scanID: scanID, owners: owners, knownIssuers: knownIssuers) }
+        readDocument = { [created = scan.created] page, scanID, owners, knownIssuers in try await processor.detectDocument(on: page, scanID: scanID, scanned: created, owners: owners, knownIssuers: knownIssuers) }
         saveScan = { [store = processor.store] in try store.save($0) }
         for page in scan.pending { process(page) }
     }

@@ -169,6 +169,7 @@ struct DocumentDateTests {
     @Test(arguments: [
         ["Gulf Breeze Bakery", "418 Harbor Lane", "Pensacola, FL 32501", "(850) 555-0142", "12/01/2026 07:24 PM", "Total 18.40"],
         ["Gulf Breeze Bakery", "418 Harbor Lane", "PENSACOLA FL 32501", "12/01/2026 07:24 PM", "Total 18.40"],
+        ["Gulf Breeze Bakery", "418 Harbor Lane", "Pensacola, FL. 32501", "12/01/2026 07:24 PM", "Total 18.40"],
         ["Gulf Breeze Bakery", "Call us 850-555-0142", "12/01/2026 07:24 PM", "Total 18.40"],
     ])
     func readsAnAmericanPageMonthFirstOnADayFirstDevice(texts: [String]) {
@@ -197,9 +198,50 @@ struct DocumentDateTests {
         #expect(date(texts, monthFirst: monthFirst) == (monthFirst ? "2026-03-04" : "2026-04-03"))
     }
 
-    private func date(_ texts: [String], monthFirst: Bool) -> String? {
+    @Test(arguments: [
+        (["PALI EST", "AVENUE 22", "DELI", "Palm Avenue Deli", "1297 N Palm Ave", "Sarasota FL 34236", "941-536-9717", "Merch: 496411135802", "Server: Jordan", "Date: 12/01/2026", "Time: 13:39", "Mastercard", "NUMBER: XXXX-XXXX-XXXX-1209", "SUB- TOTAL: 104.00", "TIP:", "TOTAL:"], "2026-12-02", "2026-12-01"),
+        (["PALM EST.", "AVENUE 2", "DELI", "Palm Avenue Deli", "1297 N Palm Ave", "Sarasota FL 34236", "941-536-9717", "Server: Jordan", "Term: PD - SERVER STATION 1", "Date: 12/01/2026", "Time: 13:26", "Table: PD-43", "Sub-Total 81.00", "Tax: 5.67", "TOTAL: 86.67"], "2026-12-02", "2026-12-01"),
+        (["Drunken Poet Cafe", "1572 Main St", "Sarasota, FL 34286", "(941) 955-8404", "https://drunkenpoetcafesrq.com/", "Table 7 #17", "Server: Jade", "Check Number: 2026-12-0947/1", "Authorization", "Card Type: DEBIT MASTERCARD", "Status: APPROVED", "Card Number: 1209", "Txnid: 51796172606", "Date: 12/01/2026 07:50 PM", "Amount: 121.23", "Tip: 25.50", "Total: 146.23"], "2026-12-02", "2026-12-01"),
+        (["First Match", "The Daytime Cafe", "1395 Main Street", "(941) 954-1395", "erver: Richar", "12/02/2026", "able 4/ 1:30 PM", "Guests: 4", "#30047", "Order Type: Dine In", "Coffee-Regular 3.99", "B&G with Eggs 13.79", "17.78 Subtotal", "Tax 1.25", "Total 19.03"], "2026-12-03", "2026-12-02"),
+        (["WHOLE FOODS", "MARKET", "Sarasota SAR 941-316-4700", "1451 1st St", "sarasota, FL. 34236", "5709", "KIWI BERRY MANGO $8.51", "Go to: http://www.wfm.com/feedback", "ENTER FOR A CHANCE TO WIN A $250 GIFT CARD", "904 2774 12/02/2026 06:43 PM"], "2026-12-03", "2026-12-02"),
+        (["Owen's Fish Camp-Downtown SRO", "516 BURNS LANE", "SARASOTA, FL 34236", "Server: Isabella C", "Check #78", "Table 43", "Guest Count: 4", "Ordered: 12/3/26 6:11 PM", "2 TROUT $91.90", "CATFISH $24.99", "Subtotal $109.2", "Tax $7. 6", "Total $116.95"], "2026-12-04", "2026-12-03"),
+    ])
+    func readsAnAmericanReceiptMonthFirstOnADayFirstDevice(texts: [String], scanned: String, expected: String) {
+        #expect(date(texts, monthFirst: false, scanned: scanned) == expected)
+    }
+
+    @Test(arguments: [
+        (["Recu 29.11.26", "HORODATEUR ACTIF", "TAXI PARISIEN", "Début : 29.11.26 20:20", "TOT COURSES EURO 56.00", "TVA 10.00%"], "2026-11-30", "2026-11-29"),
+        (["TICKET CLIENT", "NOTE DE TAXI", "19/11/2026 23:56", "DEBUT: 19/11/2026 23:27", "TOT. EURO € 56.00", "DONT TVA 10.0% 5.09"], "2026-11-20", "2026-11-19"),
+        (["BOUHAMZA TAXI", "N° Reçu: 1739", "Date: 23/10/2026", "Départ: 13:49", "TOTAL TTC 56.00 f", "Total TVA 10.00%"], "2026-10-24", "2026-10-23"),
+        (["SERVEI TAXI", "DATA INICI: 19/11/2026", "HORA INICI: 11:17", "IMPORT TOTAL: 34.30", "* IVA INCLOS 10%"], "2026-11-20", "2026-11-19"),
+        (["Boulangerie des Tilleuls", "Ticket du 05/12/2026 08:12", "Merci de votre visite et à bientôt dans notre boutique", "Total TTC 12,50 €"], "2026-12-05", "2026-12-05"),
+    ])
+    func readsAEuropeanReceiptDayFirstOnAMonthFirstDevice(texts: [String], scanned: String, expected: String) {
+        #expect(date(texts, monthFirst: true, scanned: scanned) == expected)
+    }
+
+    @Test func readsAPageWithoutCluesInTheOrderThatDatesItShortlyBeforeTheScan() {
+        let texts = ["Riverside Books", "Receipt", "Date: 12/01/2026", "Thank you for shopping with us", "Total 18.40"]
+        #expect(date(texts, monthFirst: false, scanned: "2026-12-02") == "2026-12-01")
+        #expect(date(texts, monthFirst: true, scanned: "2026-01-13") == "2026-01-12")
+        #expect(date(texts, monthFirst: false, scanned: "2027-06-01") == "2026-01-12")
+        #expect(date(texts, monthFirst: true, scanned: "2027-06-01") == "2026-12-01")
+    }
+
+    @Test func theTextOfThePageTellsTheOrderBeforeTheScanDate() {
+        let texts = ["Boulangerie des Tilleuls", "Facture du 12/03/2026", "Merci de votre visite et à bientôt dans notre boutique", "Total TTC 12,50"]
+        #expect(date(texts, monthFirst: true, scanned: "2026-12-04") == "2026-03-12")
+    }
+
+    /// The date read on a device writing dates `monthFirst`, from the page scanned at 6 PM on the `scanned` day.
+    private func date(_ texts: [String], monthFirst: Bool, scanned: String? = nil) -> String? {
         let lines = texts.enumerated().map { TextLine(text: $1, frame: CGRect(x: 0.1, y: 0.1 + Double($0) * 0.03, width: 0.5, height: 0.011)) }
-        return DocumentDetector(monthFirst: monthFirst).detect(lines: lines).details.date.map(FileNamer.isoDate)
+        let scanDate = scanned.flatMap { day in
+            let parts = day.split(separator: "-").compactMap { Int($0) }
+            return Calendar.current.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2], hour: 18))
+        }
+        return DocumentDetector(monthFirst: monthFirst).detect(lines: lines, scanned: scanDate).details.date.map(FileNamer.isoDate)
     }
 
     /// The date read from the lines stacked from `top`, then from the same lines in reverse order.

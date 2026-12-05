@@ -17,7 +17,8 @@ public struct DocumentDetector: Sendable {
     /// `owners` tells the owner the page is addressed to; the lines with an owner's name or address are never taken as the issuer.
     /// `aspectRatio` is the width over the height of the page, when known: narrow pages are often receipts.
     /// `knownIssuers` are the names of issuers the user already has; one the page clearly shows is its issuer.
-    public func detect(lines: [TextLine], owners: OwnerMatcher = OwnerMatcher(), aspectRatio: CGFloat? = nil, knownIssuers: KnownIssuers = KnownIssuers()) -> DetectedDocument {
+    /// `scanned` is when the page was scanned, when known: it tells how a page that tells nothing else writes its dates.
+    public func detect(lines: [TextLine], owners: OwnerMatcher = OwnerMatcher(), aspectRatio: CGFloat? = nil, knownIssuers: KnownIssuers = KnownIssuers(), scanned: Date? = nil) -> DetectedDocument {
         let match = owners.match(lines)
         let page = Page(lines: lines, ownerLines: match.ownerLines)
         let kind = Self.kind(of: page, aspectRatio: aspectRatio)
@@ -29,7 +30,7 @@ public struct DocumentDetector: Sendable {
         let details = DocumentDetails(
             documentType: kind.documentType,
             issuer: issuer,
-            date: date(in: page),
+            date: date(in: page, scanned: scanned),
             number: Self.number(in: page, kind: kind)
         )
         let keys = IssuerKeys(
@@ -883,8 +884,8 @@ public struct DocumentDetector: Sendable {
         var evidence: DateEvidence
     }
 
-    func date(in page: Page) -> Date? {
-        let monthFirst = Self.isMonthFirst(page) ?? monthFirst
+    func date(in page: Page, scanned: Date? = nil) -> Date? {
+        let monthFirst = Self.isMonthFirst(page, scanned: scanned, timeZone: timeZone) ?? monthFirst
         var best: FoundDate?
         for line in page.lines where !line.isOwn {
             for found in dates(on: line, page: page, monthFirst: monthFirst) where best.map({ found.evidence > $0.evidence }) ?? true {
@@ -953,16 +954,18 @@ public struct DocumentDetector: Sendable {
     }
 
     /// Whether the page writes 03/04/2026 month first: told by its dates that can be read only one way, as 11/30/2026 or 25/11/2026,
-    /// else by more clues of the United States than of a country writing the day first; nil when the page tells nothing.
-    /// English alone tells nothing: the United Kingdom, Ireland, Australia and India write the day first.
-    static func isMonthFirst(_ page: Page) -> Bool? {
+    /// else by more clues of the United States than of a country writing the day first, else by the reading dated shortly before `scanned`;
+    /// nil when the page tells nothing. English alone tells nothing: the United Kingdom, Ireland, Australia and India write the day first.
+    static func isMonthFirst(_ page: Page, scanned: Date? = nil, timeZone: TimeZone = .current) -> Bool? {
         let text = page.lines.map(\.text).joined(separator: "\n")
         let whole = NSRange(text.startIndex..., in: text)
         var proofs = 0
+        var ambiguous: [(a: Int, b: Int, year: Int)] = []
         for result in numericDate.matches(in: text, range: whole) {
             let groups = (1..<result.numberOfRanges).map { Range(result.range(at: $0), in: text).map { String(text[$0]) } ?? "" }
-            guard groups[1] != ".", groups[1] != "-" || groups[3].count == 4, let a = Int(groups[0]), let b = Int(groups[2]), a > 0, b > 0 else { continue }
+            guard groups[1] != ".", groups[1] != "-" || groups[3].count == 4, let a = Int(groups[0]), let b = Int(groups[2]), let year = Int(groups[3]), a > 0, b > 0 else { continue }
             if (13...31).contains(a), b <= 12 { proofs -= 1 } else if (13...31).contains(b), a <= 12 { proofs += 1 }
+            if a <= 12, b <= 12, a != b { ambiguous.append((a, b, groups[3].count == 2 ? year + 2000 : year)) }
         }
         if proofs != 0 { return proofs > 0 }
         let hasUSAddress = usAddress.matches(in: text, range: whole).contains { result in
@@ -970,10 +973,27 @@ public struct DocumentDetector: Sendable {
         }
         let usClues = [hasUSAddress, usPhone.firstMatch(in: text, range: whole) != nil].count { $0 }
         let dayFirstClues = [postcode.firstMatch(in: text, range: whole) != nil, text.contains("€"), isInDayFirstLanguage(text)].count { $0 }
-        return usClues == dayFirstClues ? nil : usClues > dayFirstClues
+        if usClues != dayFirstClues { return usClues > dayFirstClues }
+        return scanned.flatMap { isMonthFirst(readings: ambiguous, scanned: $0, timeZone: timeZone) }
     }
 
-    private static let usAddress = try! NSRegularExpression(pattern: #"\b([A-Z]{2}),? +[0-9]{5}(?:-[0-9]{4})?(?![\d\-])"#)
+    /// A receipt or a letter is scanned within weeks of its date: scanned on December 2, 12/01/2026 is December 1, as January 12 is months before.
+    private static func isMonthFirst(readings: [(a: Int, b: Int, year: Int)], scanned: Date, timeZone: TimeZone) -> Bool? {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let scanDay = calendar.startOfDay(for: scanned)
+        func isRecent(_ year: Int, _ month: Int, _ day: Int) -> Bool {
+            guard let date = Self.date(year, month, day, in: calendar), let days = calendar.dateComponents([.day], from: scanDay, to: calendar.startOfDay(for: date)).day else { return false }
+            return (-31...1).contains(days)
+        }
+        let votes = readings.reduce(0) { votes, reading in
+            let (monthFirst, dayFirst) = (isRecent(reading.year, reading.a, reading.b), isRecent(reading.year, reading.b, reading.a))
+            return votes + (monthFirst == dayFirst ? 0 : monthFirst ? 1 : -1)
+        }
+        return votes == 0 ? nil : votes > 0
+    }
+
+    private static let usAddress = try! NSRegularExpression(pattern: #"\b([A-Z]{2})\.?,? +[0-9]{5}(?:-[0-9]{4})?(?![\d\-])"#)
     private static let usPhone = try! NSRegularExpression(pattern: #"(?<![\d\-])(?:\([0-9]{3}\) ?|[0-9]{3}-)[0-9]{3}-[0-9]{4}(?![\d\-])"#)
     private static let dayFirstLanguages: Set<NLLanguage> = [
         .french, .german, .spanish, .italian, .catalan, .portuguese, .dutch, .danish, .swedish, .norwegian, .finnish, .polish, .czech, .slovak,
