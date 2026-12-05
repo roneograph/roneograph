@@ -618,6 +618,19 @@ struct DocumentDetectorTests {
         #expect(detected.issuerEvidence == ["groupe-ferlac.fr"])
     }
 
+    @Test func leavesThePaymentTerminalsDomainOutOfTheKeysAndTheIssuers() {
+        let lines = [
+            line("Boulangerie Verlaine", y: 0.04, height: 0.02),
+            line("12 rue des Glycines 75099 Paris", y: 0.07),
+            line("Total 8,40", y: 0.5),
+            line("Zettle", y: 0.85, height: 0.02),
+            line("Payé avec Zettle · Visitez hi.zettle.com", y: 0.9),
+        ]
+        let detected = detector.detect(lines: lines)
+        #expect(detected.details.issuer == "Boulangerie Verlaine")
+        #expect(detected.issuerEvidence.isEmpty)
+    }
+
     @Test func keepsTheSecondLevelOfADomain() {
         let lines = [line("Harbour Tea", y: 0.04, height: 0.02), line("Lorem ipsum", y: 0.5), line("www.shop.harbourtea.co.uk · orders@harbourtea.co.uk", y: 0.95)]
         #expect(detector.detect(lines: lines).issuerKeys == ["harbourtea.co.uk", "harbour tea"])

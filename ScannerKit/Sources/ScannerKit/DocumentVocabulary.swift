@@ -415,6 +415,13 @@ enum DocumentVocabulary {
         "TN", "TX", "UT", "VT", "VA", "WA", "WV", "WI", "WY", "PR",
     ]
 
+    /// Payment terminals, tills, booking and invoicing software printed on the documents of their customers, whose domains say nothing about the issuer.
+    static let softwareProviders: Set<String> = [
+        "sumup", "squareup", "zettle", "izettle", "toasttab", "lightspeedhq", "clover", "stripe", "adyen", "ingenico", "verifone", "worldline",
+        "revolut", "paypal", "mollie", "payplug", "lydia-app", "edgeservpos", "zelty", "tillersystems", "doctolib", "planity", "opentable", "thefork",
+        "lafourchette", "calendly", "pennylane", "quickbooks", "freshbooks", "xero",
+    ]
+
     /// Mail providers whose domains say nothing about the sender.
     static let mailProviders: Set<String> = [
         "gmail", "googlemail", "yahoo", "ymail", "outlook", "hotmail", "live", "msn", "icloud", "me", "mac", "aol", "orange", "wanadoo", "free",

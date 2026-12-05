@@ -23,7 +23,7 @@ struct IssuerEvidence {
     init(page: DocumentDetector.Page) {
         for line in page.lines where line.isOnTheIssuerSide {
             let isInHeaderOrFooter = line.frame.minY < 0.3 || line.frame.minY > 0.8
-            for domain in Self.domains(in: line.text) where !domains.contains(where: { $0.domain == domain }) {
+            for domain in Self.domains(in: line.text) where !domains.contains(where: { $0.domain == domain }) && !Self.isSoftwareProvider(domain) {
                 domains.append(Domain(domain: domain, isInHeaderOrFooter: isInHeaderOrFooter))
             }
             let lineIdentifiers = Self.identifiers(in: line.text)
@@ -48,6 +48,11 @@ struct IssuerEvidence {
 
     private static let topLevelDomains: Set<String> = ["fr", "com", "de", "es", "it", "uk", "org", "net", "eu", "be", "ch", "at", "lu", "io", "info", "biz", "us", "ca", "ie", "nl", "pt", "me"]
     private static let secondLevelDomains: Set<String> = ["co", "org", "gov", "ac", "gouv", "com", "gob", "net"]
+
+    /// A payment terminal's or till's domain, as on the receipts of every shop using it.
+    private static func isSoftwareProvider(_ domain: String) -> Bool {
+        DocumentVocabulary.softwareProviders.contains(String(domain.prefix { $0 != "." }))
+    }
 
     /// Registrable domains of the web and email addresses on a line, without www. and without mail providers.
     static func domains(in text: String) -> [String] {
