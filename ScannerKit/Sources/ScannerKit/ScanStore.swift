@@ -2,13 +2,16 @@ import Foundation
 
 /// Keeps each scan in its own hidden folder (photos, flattened pages, previews, the text read on the pages, scan.json),
 /// and its PDF in the documents folder, which the Files app shows.
+/// The folders of the scans that left the app are kept apart for a while, never listed nor read, to tune detection and cleanup on real pages.
 public struct ScanStore: Sendable {
     public let scansDirectory: URL
     public let documentsDirectory: URL
+    public let keptDirectory: URL
 
-    public init(scansDirectory: URL, documentsDirectory: URL) {
+    public init(scansDirectory: URL, documentsDirectory: URL, keptDirectory: URL) {
         self.scansDirectory = scansDirectory
         self.documentsDirectory = documentsDirectory
+        self.keptDirectory = keptDirectory
     }
 
     public func directory(of scanID: UUID) -> URL {
@@ -101,6 +104,28 @@ public struct ScanStore: Sendable {
     public func delete(_ scan: Scan) {
         try? FileManager.default.removeItem(at: directory(of: scan.id))
         try? FileManager.default.removeItem(at: pdfURL(of: scan))
+    }
+
+    /// Takes the scan out of the app as `delete(_:)` does, its folder moved to the kept ones, dated `date`; a folder that cannot be moved is deleted.
+    public func keep(_ scan: Scan, at date: Date) {
+        try? FileManager.default.removeItem(at: pdfURL(of: scan))
+        let kept = keptDirectory.appending(path: scan.id.uuidString, directoryHint: .isDirectory)
+        do {
+            try FileManager.default.createDirectory(at: keptDirectory, withIntermediateDirectories: true)
+            try FileManager.default.moveItem(at: directory(of: scan.id), to: kept)
+        } catch {
+            try? FileManager.default.removeItem(at: directory(of: scan.id))
+            return
+        }
+        try? FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: kept.path(percentEncoded: false))
+    }
+
+    /// Deletes for good the kept folders dated before `cutoff`.
+    public func deleteKeptScans(before cutoff: Date) {
+        let folders = (try? FileManager.default.contentsOfDirectory(at: keptDirectory, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
+        for folder in folders where ((try? folder.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? .distantPast) < cutoff {
+            try? FileManager.default.removeItem(at: folder)
+        }
     }
 
     /// Deletes every file of the page, a flat page left by an interrupted recrop too.

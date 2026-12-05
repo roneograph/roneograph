@@ -5,7 +5,7 @@ import Testing
 
 final class ScanStoreTests {
     let root = FileManager.default.temporaryDirectory.appending(path: "ScanStoreTests-\(UUID().uuidString)")
-    lazy var store = ScanStore(scansDirectory: root.appending(path: "Scans"), documentsDirectory: root.appending(path: "Documents"))
+    lazy var store = ScanStore(scansDirectory: root.appending(path: "Scans"), documentsDirectory: root.appending(path: "Documents"), keptDirectory: root.appending(path: "Kept Scans"))
 
     init() throws {
         try FileManager.default.createDirectory(at: root.appending(path: "Documents"), withIntermediateDirectories: true)
@@ -99,7 +99,7 @@ final class ScanStoreTests {
     }
 
     @Test func handlesNamesAndFoldersWithSpaces() throws {
-        let store = ScanStore(scansDirectory: root.appending(path: "Application Support/Scans"), documentsDirectory: root.appending(path: "Documents"))
+        let store = ScanStore(scansDirectory: root.appending(path: "Application Support/Scans"), documentsDirectory: root.appending(path: "Documents"), keptDirectory: root.appending(path: "Application Support/Kept Scans"))
         var scan = Scan(name: "Lumen invoice")
         try store.save(scan)
         try Data("%PDF".utf8).write(to: store.pdfURL(of: scan))

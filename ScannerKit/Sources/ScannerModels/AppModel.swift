@@ -84,16 +84,21 @@ public final class AppModel {
     /// How long a scan stays on this iPhone once it was archived or shared.
     public static let sentScanLifetime: TimeInterval = 24 * 60 * 60
 
-    /// Deletes the scans this version cannot open and the scans sent longer ago than `sentScanLifetime`, except the one open in Review or in the camera, then reloads the list.
+    /// How long the folder of a scan that left the app stays hidden on this iPhone, to be pulled to tune detection and cleanup.
+    public static let keptScanLifetime: TimeInterval = 7 * 24 * 60 * 60
+
+    /// Deletes the scans this version cannot open, takes out of the app the scans sent longer ago than `sentScanLifetime`, except the one open in Review or in the camera,
+    /// and deletes the folders kept longer than `keptScanLifetime`, then reloads the list.
     /// A scan never sent is otherwise never deleted: it is the only copy of the document; nor is one on its way to Paperless, whatever sent it before.
     public func refresh() {
         reload()
         store.deleteUnreadableScans(keeping: Set(models.keys))
+        store.deleteKeptScans(before: now().addingTimeInterval(-Self.keptScanLifetime))
         let cutoff = now().addingTimeInterval(-Self.sentScanLifetime)
         delete(Set(scans.filter { scan in
             guard let sent = scan.sent, scan.archiving?.isInProgress != true else { return false }
             return sent.date < cutoff && camera?.id != scan.id && path.last != scan.id
-        }.map(\.id)))
+        }.map(\.id)), keepingFiles: true)
     }
 
     private func reload() {
@@ -253,15 +258,19 @@ public final class AppModel {
 
     /// Deletes the scans, then updates the list once.
     public func delete(_ ids: Set<UUID>) {
+        delete(ids, keepingFiles: false)
+    }
+
+    private func delete(_ ids: Set<UUID>, keepingFiles: Bool) {
         guard !ids.isEmpty else { return }
         for scan in scans where ids.contains(scan.id) && scan.archiving?.isInProgress == true {
             archiver?.cancel(scan.id)
         }
         for id in ids {
             if let model = models.removeValue(forKey: id) {
-                model.delete()
+                model.delete(keepingFiles: keepingFiles)
             } else if let scan = scans.first(where: { $0.id == id }) {
-                store.delete(scan)
+                if keepingFiles { store.keep(scan, at: now()) } else { store.delete(scan) }
             }
         }
         scans.removeAll { ids.contains($0.id) }

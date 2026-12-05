@@ -491,6 +491,7 @@ struct AppModelTests {
         app.delete(scan.id)
         #expect(app.scans.isEmpty)
         #expect(fixture.store.all().isEmpty)
+        #expect(!exists(fixture.store.keptDirectory.appending(path: scan.id.uuidString)))
     }
 
     @Test func listsScansNewestFirstAndDropsTheOnesSentMoreThanADayAgo() throws {
@@ -524,6 +525,69 @@ struct AppModelTests {
         clock.advance(hours: 2)
         app.refresh()
         #expect(app.scans.isEmpty)
+    }
+
+    @Test func aScanThatLeavesTheAppKeepsItsFolderHiddenForAWeek() async throws {
+        let fixture = try Fixture()
+        let clock = TestClock()
+        let app = AppModel(processor: fixture.processor, settings: fixture.settings, now: clock.now)
+        let scan = await fixture.capturedScan(in: app)
+        await scan.preparePDF()
+        let pdf = fixture.store.pdfURL(of: scan.scan)
+        try #require(exists(pdf))
+        app.didSend([scan], by: .share)
+        clock.advance(hours: 25)
+
+        app.refresh()
+        await scan.waitUntilIdle()
+        let kept = fixture.store.keptDirectory.appending(path: scan.id.uuidString)
+        #expect(app.scans.isEmpty)
+        #expect(!exists(pdf))
+        #expect(!exists(fixture.store.directory(of: scan.id)))
+        #expect(exists(kept.appending(path: "scan.json")))
+        #expect(exists(kept.appending(path: "\(scan.scan.pages[0].id.uuidString)-photo.jpg")))
+        #expect(fixture.store.availableName(scan.scan.name, for: Scan(name: "Other"), among: []) == scan.scan.name)
+        #expect(AppModel(processor: fixture.processor, settings: fixture.settings, now: clock.now).scans.isEmpty)
+
+        clock.advance(days: 7)
+        clock.advance(hours: -1)
+        app.refresh()
+        #expect(exists(kept))
+
+        clock.advance(hours: 2)
+        app.refresh()
+        #expect(!exists(kept))
+    }
+
+    @Test func keepsTheFolderOfAScanNotOpenedSinceLaunchWhenItLeavesTheApp() throws {
+        let fixture = try Fixture()
+        let clock = TestClock()
+        var scan = Scan(created: clock.now().addingTimeInterval(-26 * 3600), name: "Bill")
+        scan.pages = [ScanPage(quad: nil, analysis: .sample)]
+        scan.sent = Sent(date: clock.now().addingTimeInterval(-25 * 3600), method: .paperless)
+        try fixture.store.save(scan)
+        try Data("%PDF".utf8).write(to: fixture.store.pdfURL(of: scan))
+
+        let app = AppModel(processor: fixture.processor, settings: fixture.settings, now: clock.now)
+        #expect(app.scans.isEmpty)
+        #expect(fixture.store.all().isEmpty)
+        #expect(!exists(fixture.store.pdfURL(of: scan)))
+        #expect(exists(fixture.store.keptDirectory.appending(path: "\(scan.id.uuidString)/scan.json")))
+    }
+
+    @Test func deletesTheFolderOfAScanLeavingTheAppWhenItCannotBeKept() throws {
+        let fixture = try Fixture()
+        let clock = TestClock()
+        var scan = Scan(created: clock.now().addingTimeInterval(-26 * 3600), name: "Bill")
+        scan.pages = [ScanPage(quad: nil, analysis: .sample)]
+        scan.sent = Sent(date: clock.now().addingTimeInterval(-25 * 3600), method: .share)
+        try fixture.store.save(scan)
+        try Data().write(to: fixture.store.keptDirectory)
+
+        let app = AppModel(processor: fixture.processor, settings: fixture.settings, now: clock.now)
+        #expect(app.scans.isEmpty)
+        #expect(!exists(fixture.store.directory(of: scan.id)))
+        #expect(AppModel(processor: fixture.processor, settings: fixture.settings, now: clock.now).scans.isEmpty)
     }
 
     @Test func neverDeletesAScanThatWasNotSent() throws {
@@ -586,6 +650,7 @@ struct AppModelTests {
         #expect(!exists(corrupt))
         #expect(exists(processing))
         #expect(app.scans.map(\.id) == [notSent.id])
+        #expect(!exists(fixture.store.keptDirectory))
     }
 
     private func olderFormatJSON() throws -> Data {

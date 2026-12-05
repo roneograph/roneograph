@@ -34,7 +34,7 @@ let cleaner = PageCleaner(context: context)
 let extractor = PageExtractor(context: context)
 let temporary = FileManager.default.temporaryDirectory.appending(path: "page-cleanup-\(UUID().uuidString)")
 defer { try? FileManager.default.removeItem(at: temporary) }
-let store = ScanStore(scansDirectory: temporary, documentsDirectory: temporary)
+let store = ScanStore(scansDirectory: temporary, documentsDirectory: temporary, keptDirectory: temporary)
 let processor = ScanProcessor(store: store, paper: .a4)
 var scan = Scan(name: "Scan")
 try FileManager.default.createDirectory(at: store.directory(of: scan.id), withIntermediateDirectories: true)

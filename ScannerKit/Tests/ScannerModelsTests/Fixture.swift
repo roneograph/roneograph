@@ -17,7 +17,7 @@ final class Fixture {
     private var models: [ScanModel] = []
 
     init(background: (any BackgroundActivity)? = nil) throws {
-        store = ScanStore(scansDirectory: root.appending(path: "Application Support/Scans"), documentsDirectory: root.appending(path: "Documents"))
+        store = ScanStore(scansDirectory: root.appending(path: "Application Support/Scans"), documentsDirectory: root.appending(path: "Documents"), keptDirectory: root.appending(path: "Application Support/Kept Scans"))
         try FileManager.default.createDirectory(at: store.documentsDirectory, withIntermediateDirectories: true)
         defaults = UserDefaults(suiteName: suite)!
         settings = SettingsStore(defaults: defaults)

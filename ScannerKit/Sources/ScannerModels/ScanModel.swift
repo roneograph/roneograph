@@ -672,11 +672,11 @@ public final class ScanModel: Identifiable {
         await buildPDF(delay: .zero)
     }
 
-    /// Deletes the scan; pages still being processed are dropped when they finish, then their files are deleted too.
-    public func delete() {
+    /// Deletes the scan, or with `keepingFiles` takes it out of the app with its folder kept hidden; pages still being processed are dropped when they finish, then their files are deleted too.
+    public func delete(keepingFiles: Bool = false) {
         isDeleted = true
         pdfBuild?.cancel()
-        store.delete(scan)
+        if keepingFiles { store.keep(scan, at: now()) } else { store.delete(scan) }
         let store = store, scan = scan, previous = queue
         queue = Task {
             await previous?.value

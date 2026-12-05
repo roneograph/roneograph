@@ -12,7 +12,7 @@ struct RoneographApp: App {
 
     init() {
         let data = AppData.current
-        let store = ScanStore(scansDirectory: data.support.appending(path: "Scans", directoryHint: .isDirectory), documentsDirectory: data.documents)
+        let store = ScanStore(scansDirectory: data.support.appending(path: "Scans", directoryHint: .isDirectory), documentsDirectory: data.documents, keptDirectory: data.support.appending(path: "Kept Scans", directoryHint: .isDirectory))
         let processor = ScanProcessor(store: store, background: SystemBackgroundActivity())
         let uploader = BackgroundUploader(identifier: data.paperlessIdentifier)
         let tokens = KeychainTokens(service: data.paperlessIdentifier)
