@@ -77,7 +77,7 @@ Then:
 - `make test`: runs the ScannerKit tests on the Mac and builds the app
 - `make ui-test`: runs the UI tests on an iOS simulator (`SIMULATOR=<name>` to pick one, iPhone 18 Pro Max by default)
 - `make install`: builds and installs the app on the first paired iPhone (`IPHONE=<name>` to pick one)
-- `make scans-pull`: copies the scans from the iPhone to `build/scans`, to tune the page cleanup on real pages
+- `make scans-pull`: copies the scans from the iPhone to `build/scans`, the ones that left the app in the last 7 days too, to tune detection and the page cleanup on real pages
 - `make app-icon-preview`: renders the app icon in every appearance to `build/app-icon`
 
 The app icon is drawn in `tools/app-icon.svg`; export it to a 1024 × 1024 PNG without transparency as `App/AppIcon.icon/Assets/icon.png`, then resize it to 120, 240 and 360 px for the home screen logo in `App/Assets.xcassets/Logo.imageset`; the 360 px one is also `website/icon.png`.
