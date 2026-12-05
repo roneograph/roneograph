@@ -981,6 +981,11 @@ struct DocumentDetectorTests {
         #expect(detector.detect(lines: lines).details.number == "R-88213")
     }
 
+    @Test func readsTheReceiptNumberOfATaxiInTheColumnOfValues() {
+        #expect(detector.detect(lines: cardTaxiReceipt, aspectRatio: 0.5).details.number == "KQ7TRB52-3071")
+        #expect(detector.detect(lines: meterTaxiReceipt, aspectRatio: 0.5).details.number == "1652")
+    }
+
     @Test func ignoresAPaymentByCheckAsTheNumberOfAReceipt() {
         #expect(detector.detect(lines: restaurantReceipt(header: ["Table 12"], footer: [("Check #4471", "24.95")])).details.number == nil)
         #expect(detector.detect(lines: restaurantReceipt(header: ["Table 12"], footer: [("Paid by check no. 4471", "")])).details.number == nil)

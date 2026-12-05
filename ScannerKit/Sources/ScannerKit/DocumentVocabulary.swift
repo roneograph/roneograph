@@ -73,7 +73,7 @@ enum DocumentVocabulary {
             ],
             numberLabels: [
                 "receipt n°", "receipt number", "ticket n°", "n° de ticket", "beleg-nr", "belegnummer", "bon n°", "^n°", "documento n°", "scontrino n°",
-                "ricevuta n°", "transaction n°",
+                "ricevuta n°", "transaction n°", "n° du reçu", "n° de reçu", "n° reçu", "reçu n°", "numéro de reçu",
             ],
             weakNumberLabels: ["order", "order n°", "order number", "order id", "^check", "check n°", "check number", "check id"]
         ),
