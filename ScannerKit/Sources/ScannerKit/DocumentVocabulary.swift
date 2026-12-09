@@ -304,7 +304,7 @@ enum DocumentVocabulary {
         "lunedi", "martedi", "mercoledi", "giovedi", "venerdi", "sabato", "domenica",
     ]
 
-    /// Words before a date that make it something else than the date of the document: due, validity, birth, start, delivery or next dates.
+    /// Words before a date that make it something else than the date of the document: due, validity, birth, start, end, delivery or next dates.
     static let otherDateLabels = [
         "échéance", "due", "payable", "pay by", "à payer avant", "limite", "zahlbar", "fällig", "vencimiento", "plazo", "scadenza", "scade", "entro",
         "valable", "validité", "valid", "expiry", "expire", "expires", "expiration", "gültig", "validez", "válido", "valido", "validità",
@@ -314,6 +314,7 @@ enum DocumentVocabulary {
         "livraison", "delivery", "lieferdatum", "entrega", "consegna", "collected", "jusqu'au", "until", "hasta", "fino al", "bis",
         "déposé le", "posted", "aufgegeben am", "imbucato", "au plus tard", "at the latest", "no later than", "spätestens",
         "next", "prochain", "prochaine", "nächste", "nächster",
+        "date terme", "date de terme", "date du terme", "terme du contrat", "terme de l'adhésion", "liquidation", "maturity",
     ]
 
     /// Words before the date money was taken or paid, the date of a debit notice or a paid stamp but never of an invoice that also gives its date.

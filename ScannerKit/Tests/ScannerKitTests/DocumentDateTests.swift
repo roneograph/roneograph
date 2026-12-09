@@ -234,6 +234,37 @@ struct DocumentDateTests {
         #expect(date(texts, monthFirst: true, scanned: "2026-12-04") == "2026-03-12")
     }
 
+    @Test(arguments: [
+        ["Date terme : 12/04/2041", "Épargne acquise au 31/12/2015 :"],
+        ["Date de terme du contrat : 12/04/2041", "Épargne acquise au 31/12/2015 :"],
+        ["Date théorique de liquidation : 12/04/2041", "Épargne acquise au 31/12/2015 :"],
+        ["Maturity date: 12 April 2041", "Savings as of 31 December 2015"],
+    ])
+    func theEndDateOfAContractIsNotTheDateOfTheDocument(texts: [String]) {
+        #expect(dates(texts) == ["2015-12-31", "2015-12-31"])
+    }
+
+    @Test func theTermDateNextToTheStartDateIsNotTheDateOfTheDocument() {
+        let lines = [
+            TextLine(text: "Plan Épargne Horizon", frame: CGRect(x: 0.1, y: 0.1, width: 0.3, height: 0.011)),
+            TextLine(text: "Date effet :", frame: CGRect(x: 0.1, y: 0.14, width: 0.1, height: 0.011)),
+            TextLine(text: "12/09/2011 Date terme : 12/04/2041", frame: CGRect(x: 0.22, y: 0.14, width: 0.3, height: 0.011)),
+            TextLine(text: "ÉPARGNE ACQUISE DE VOTRE ADHÉSION AU 31/12/2015 :", frame: CGRect(x: 0.1, y: 0.35, width: 0.5, height: 0.011)),
+        ]
+        #expect(detector.detect(lines: lines).details.date.map(FileNamer.isoDate) == "2015-12-31")
+    }
+
+    @Test func aDateLongAfterTheScanIsNotTheDateOfTheDocument() {
+        let texts = ["Plan Épargne Horizon", "12/04/2041", "Épargne acquise au 31/12/2015"]
+        #expect(date(texts, monthFirst: false) == "2041-04-12")
+        #expect(date(texts, monthFirst: false, scanned: "2016-02-10") == "2015-12-31")
+    }
+
+    @Test func aDateAFewDaysAfterTheScanStillDatesTheDocument() {
+        #expect(date(["Date de facture : 12/02/2026", "Commande du 02/02/2026"], monthFirst: false, scanned: "2026-02-10") == "2026-02-12")
+        #expect(date(["Billet", "Samedi 14 mars 2026"], monthFirst: false, scanned: "2026-01-10") == "2026-03-14")
+    }
+
     /// The date read on a device writing dates `monthFirst`, from the page scanned at 6 PM on the `scanned` day.
     private func date(_ texts: [String], monthFirst: Bool, scanned: String? = nil) -> String? {
         let lines = texts.enumerated().map { TextLine(text: $1, frame: CGRect(x: 0.1, y: 0.1 + Double($0) * 0.03, width: 0.5, height: 0.011)) }

@@ -884,11 +884,19 @@ public struct DocumentDetector: Sendable {
         var evidence: DateEvidence
     }
 
+    /// A date more than a week after `scanned` dates the page only when nothing else does: a page is printed before it is scanned,
+    /// but an invoice may be dated a few days ahead and a ticket only by its coming event.
     func date(in page: Page, scanned: Date? = nil) -> Date? {
         let monthFirst = Self.isMonthFirst(page, scanned: scanned, timeZone: timeZone) ?? monthFirst
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let latest = scanned.flatMap { calendar.date(byAdding: .day, value: 8, to: calendar.startOfDay(for: $0)) }
+        func rank(_ found: FoundDate) -> (Int, DateEvidence) {
+            (latest.map { found.date < $0 ? 1 : 0 } ?? 1, found.evidence)
+        }
         var best: FoundDate?
         for line in page.lines where !line.isOwn {
-            for found in dates(on: line, page: page, monthFirst: monthFirst) where best.map({ found.evidence > $0.evidence }) ?? true {
+            for found in dates(on: line, page: page, monthFirst: monthFirst) where best.map({ rank(found) > rank($0) }) ?? true {
                 best = found
             }
         }
