@@ -93,6 +93,11 @@ extension ScanModel {
     public var newDocumentTypeMessage: String? {
         paperlessObjects(.documentType) == nil ? nil : "Archiving adds it to Paperless."
     }
+
+    /// On a page with something on it but no text read, in the camera and in Review; nil otherwise.
+    public func noTextWarning(for page: ScanPage) -> String? {
+        hasNoReadableText(page) ? "No text could be read on this page: retake it if it is blurry." : nil
+    }
 }
 
 extension PageLook {

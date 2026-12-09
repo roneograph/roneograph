@@ -79,6 +79,106 @@ struct ScanModelTests {
         #expect(model.scan.pages.map(\.id) == captured)
     }
 
+    @Test(arguments: [(14, true, false), (14, false, true), (0, false, false)])
+    func warnsOfAPageWithMarksOnWhichNoTextWasRead(lines: Int, readsText: Bool, warns: Bool) async throws {
+        let line = TextLine(text: "Lumen Energy", frame: CGRect(x: 0.1, y: 0.1, width: 0.4, height: 0.02))
+        let fixture = try Fixture { _ in readsText ? [line] : [] }
+        let model = fixture.scanModel()
+        model.addPhoto(SyntheticPhoto.jpeg(lines: lines), liveQuad: .tilted)
+        await model.waitUntilIdle()
+        let page = try #require(model.scan.pages.first)
+        #expect(page.hasText == readsText)
+        #expect(model.hasNoReadableText(page) == warns)
+        #expect(model.noTextWarning(for: page) == (warns ? "No text could be read on this page: retake it if it is blurry." : nil))
+        #expect(fixture.store.all().first?.pages == model.scan.pages)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func doesNotWarnOfAPageUntilItsTextIsRead() async throws {
+        let (reading, read) = AsyncStream<Void>.makeStream()
+        let (started, start) = AsyncStream<Void>.makeStream()
+        let fixture = try Fixture { _ in
+            start.yield()
+            for await _ in reading {}
+            return []
+        }
+        let model = fixture.scanModel()
+        model.addPhoto(SyntheticPhoto.jpeg(), liveQuad: nil)
+        for await _ in started { break }
+        let page = try #require(model.scan.pages.first)
+        #expect(page.hasText == nil)
+        #expect(!model.hasNoReadableText(page))
+
+        read.finish()
+        await model.waitUntilIdle()
+        #expect(model.hasNoReadableText(model.scan.pages[0]))
+    }
+
+    @Test func doesNotWarnOfAPageWhoseTextCouldNotBeRead() async throws {
+        struct Failure: Error {}
+        let fixture = try Fixture { _ in throw Failure() }
+        let model = fixture.scanModel()
+        model.addPhoto(SyntheticPhoto.jpeg(), liveQuad: nil)
+        await model.waitUntilIdle()
+        let page = try #require(model.scan.pages.first)
+        #expect(page.hasText == nil)
+        #expect(!model.hasNoReadableText(page))
+        #expect(model.failure == nil)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func readsTheTextAgainOnceTheAppIsActiveWhenReadingItFailedWhileItWasNot() async throws {
+        struct Failure: Error {}
+        let reads = Counter()
+        let gate = Mutex<ProcessingGate?>(nil)
+        let fixture = try Fixture { _ in
+            guard reads.next() > 1 else {
+                gate.withLock { $0?.isPaused = true }
+                throw Failure()
+            }
+            return []
+        }
+        gate.withLock { $0 = fixture.processor.gate }
+        let model = fixture.scanModel()
+        model.addPhoto(SyntheticPhoto.jpeg(), liveQuad: nil)
+        try await fixture.waitUntilGateHasWaiting(1)
+        #expect(model.scan.pages.first?.hasText == nil)
+        #expect(model.isReading)
+
+        fixture.processor.gate.isPaused = false
+        await model.waitUntilIdle()
+        #expect(model.scan.pages.first?.hasText == false)
+        #expect(!model.isReading)
+    }
+
+    @Test func theTextOfAPageIsReadOnceForThePDFAndAgainOnlyOnceItIsCutOrTurnedAnew() async throws {
+        let reads = Counter()
+        let fixture = try Fixture { _ in
+            reads.next()
+            return []
+        }
+        let model = await fixture.scanModel(pages: 2)
+        #expect(reads.count == 2)
+        await model.buildPDF(delay: .zero)
+        #expect(model.hasCurrentPDF)
+        #expect(reads.count == 2)
+
+        let page = model.scan.pages[0]
+        model.setLook(.color, of: [page.id])
+        await model.waitUntilIdle()
+        #expect(reads.count == 2)
+        model.rotatePage(page.id)
+        await model.waitUntilIdle()
+        #expect(reads.count == 3)
+        #expect(model.scan.pages[0].hasText == false)
+        model.recrop(page.id, quad: nil)
+        await model.waitUntilIdle()
+        #expect(reads.count == 4)
+        #expect(model.scan.pages[0].hasText == false)
+        await model.buildPDF(delay: .zero)
+        #expect(reads.count == 4)
+    }
+
     @Test func emptyScansAreNeverSaved() throws {
         let fixture = try Fixture()
         _ = fixture.scanModel()
@@ -1589,6 +1689,7 @@ private final class Counter: Sendable {
 
     var count: Int { value.withLock { $0 } }
 
+    @discardableResult
     func next() -> Int {
         value.withLock { value in
             value += 1

@@ -21,6 +21,8 @@ public struct ScanPage: Identifiable, Equatable, Sendable, Codable {
     public var revision: Int
     /// Bumped on every recrop, which writes a new flat page, so the one scan.json points to stays until the scan is saved.
     public var crop = 0
+    /// Whether text was read on the page as it is cut and turned now; nil until it is read.
+    public var hasText: Bool?
 
     public init(id: UUID = UUID(), quad: Quad?, analysis: PageAnalysis, cleanup: CleanupSettings = .init(), revision: Int = 0) {
         self.id = id
@@ -33,9 +35,10 @@ public struct ScanPage: Identifiable, Equatable, Sendable, Codable {
 
     public var look: PageLook { cleanup.look ?? analysis.suggestedLook }
 
-    /// Turns the page a quarter turn clockwise.
+    /// Turns the page a quarter turn clockwise; its text is to be read again.
     public mutating func rotate() {
         analysis.orientation = analysis.orientation.turned
+        hasText = nil
     }
 }
 

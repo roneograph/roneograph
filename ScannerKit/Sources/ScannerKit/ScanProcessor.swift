@@ -51,6 +51,7 @@ public struct ScanProcessor: Sendable {
             updated.quad = quad
             updated.analysis = analysis
             updated.crop += 1
+            updated.hasText = nil
             return updated
         }
     }
@@ -85,6 +86,12 @@ public struct ScanProcessor: Sendable {
         let image = cleaner.render(flat, analysis: page.analysis, look: page.look)
         let lines = try await text(of: page, scanID: scanID, rendered: image)
         return DocumentDetector().detect(lines: lines, owners: owners, aspectRatio: image.extent.width / image.extent.height, knownIssuers: knownIssuers, scanned: scanned)
+    }
+
+    /// The text of the page as the PDF has it.
+    public func text(of page: ScanPage, scanID: UUID) async throws -> [TextLine] {
+        guard let flat = CIImage(contentsOf: store.flatURL(scanID: scanID, page: page)) else { throw ProcessingError.unreadablePage }
+        return try await text(of: page, scanID: scanID, rendered: cleaner.render(flat, analysis: page.analysis, look: page.look))
     }
 
     /// The text of the cleaned page, read once for each way it is cut and turned and kept with the scan; a reading that fails is tried again the next time.

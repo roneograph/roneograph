@@ -87,7 +87,7 @@ public final class ScanModel: Identifiable {
     var pageCount: Int { scan.pages.count + processing }
     public var isEmpty: Bool { scan.pages.isEmpty && scan.pending.isEmpty }
     public var isBusy: Bool { processing > 0 || updating > 0 }
-    /// Whether the first page is being read.
+    /// Whether the first page is to be read, after the text of the page just made, or is being read.
     private var readsPage = false
     /// True until the first page is read, while a page is still being processed or read; false once reading failed with nothing left in flight.
     public var isReading: Bool { scan.read == nil && (processing > 0 || readsPage) }
@@ -175,7 +175,7 @@ public final class ScanModel: Identifiable {
         let gate = processor.gate
         enqueue { [self] in
             while await gate.run({ await make(pending) }) {}
-            while readsPage { await gate.run { await readFirstPage() } }
+            while await gate.run({ await read(pending.id) }) {}
         }
     }
 
@@ -191,7 +191,7 @@ public final class ScanModel: Identifiable {
             scan.pending.removeAll { $0.id == pending.id }
             scan.pages.append(page)
             save()
-            if scan.pages.count == 1 || scan.read == nil { await readFirstPage() }
+            if scan.pages.count == 1 || scan.read == nil { readsPage = true }
         } catch {
             guard !isDeleted else { return false }
             if processor.gate.isPaused { return true }
@@ -209,6 +209,35 @@ public final class ScanModel: Identifiable {
 
     public func finishCapture() {
         isNew = false
+    }
+
+    /// Reads the text of the page, then the first page while it is to be read; returns true when either failed while the app was not active, to be read again once it is.
+    private func read(_ id: UUID) async -> Bool {
+        if await readText(of: id) { return true }
+        if readsPage { await readFirstPage() }
+        return readsPage
+    }
+
+    /// Reads the text of the page unless it is read already, which the PDF then reuses; returns true when it failed while the app was not active, to be read again once it is.
+    private func readText(of id: UUID) async -> Bool {
+        guard !isDeleted, let page = scan.pages.first(where: { $0.id == id }), page.hasText == nil else { return false }
+        let processor = processor, scanID = scan.id
+        do {
+            let lines = try await Task.detached(priority: .userInitiated) {
+                try await processor.text(of: page, scanID: scanID)
+            }.value
+            guard !isDeleted, let index = scan.pages.firstIndex(where: { $0.id == id }) else { return false }
+            scan.pages[index].hasText = !lines.isEmpty
+            save()
+            return false
+        } catch {
+            return !isDeleted && processor.gate.isPaused
+        }
+    }
+
+    /// Whether the page has something on it but no text was read, as on a blurred photo; false until its text is read, and for a blank page.
+    public func hasNoReadableText(_ page: ScanPage) -> Bool {
+        page.hasText == false && page.analysis.hasMarks
     }
 
     /// Keeps `readsPage` set while the page is to be read again, as reading it failed while the app was not active.
@@ -350,7 +379,8 @@ public final class ScanModel: Identifiable {
         }
     }
 
-    /// Applies the change, off the main thread, to the page as it is when its turn comes, then publishes it with a new revision so its image reloads.
+    /// Applies the change, off the main thread, to the page as it is when its turn comes, then publishes it with a new revision so its image reloads;
+    /// a page cut or turned anew has its text read again.
     private func update(_ id: UUID, _ change: @escaping @Sendable (ScanPage, ScanProcessor, UUID) async throws -> ScanPage) {
         updating += 1
         let processor = processor, scanID = scan.id
@@ -364,6 +394,7 @@ public final class ScanModel: Identifiable {
                 changed.revision = replaced.revision + 1
                 scan.pages[index] = changed
                 if save(), changed.crop != replaced.crop { try? FileManager.default.removeItem(at: store.flatURL(scanID: scanID, page: replaced)) }
+                _ = await readText(of: id)
             } catch {
                 fail("The page could not be changed", because: error)
             }

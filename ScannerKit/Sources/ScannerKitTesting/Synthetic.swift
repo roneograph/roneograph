@@ -8,7 +8,8 @@ import ScannerKit
 public enum SyntheticPhoto {
     public static let size = CGSize(width: 1200, height: 1600)
 
-    public static func render(page: Quad?, contentAtTop: Bool = true, paper: CGFloat = 0.97) -> CIImage {
+    /// Without `lines`, the page is blank.
+    public static func render(page: Quad?, contentAtTop: Bool = true, paper: CGFloat = 0.97, lines: Int = 14) -> CIImage {
         let context = CGContext(data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
         context.translateBy(x: 0, y: size.height)
         context.scaleBy(x: 1, y: -1)
@@ -29,7 +30,7 @@ public enum SyntheticPhoto {
             }
             context.setFillColor(red: 0.1, green: 0.1, blue: 0.1, alpha: 1)
             let start: CGFloat = contentAtTop ? 0.08 : 0.55
-            for line in 0..<14 {
+            for line in 0..<lines {
                 let v = start + CGFloat(line) * 0.026
                 let end: CGFloat = line % 5 == 4 ? 0.5 : 0.9
                 context.addLines(between: [at(0.1, v), at(end, v), at(end, v + 0.012), at(0.1, v + 0.012)])
@@ -41,8 +42,8 @@ public enum SyntheticPhoto {
     }
 
     /// A JPEG photo of the page, tilted by default, as the camera would take it.
-    public static func jpeg(page: Quad = .tilted) -> Data {
-        CIContext().jpegRepresentation(of: render(page: page), colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!)!
+    public static func jpeg(page: Quad = .tilted, lines: Int = 14) -> Data {
+        CIContext().jpegRepresentation(of: render(page: page, lines: lines), colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!)!
     }
 }
 

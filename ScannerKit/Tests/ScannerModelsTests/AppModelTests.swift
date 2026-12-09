@@ -87,7 +87,8 @@ struct AppModelTests {
         }
         let resumed = try #require(relaunched.model(for: scan.id))
         await resumed.waitUntilIdle()
-        #expect(resumed.scan.pages == stored.pages)
+        #expect(resumed.scan.pages.map(\.id) == captured)
+        #expect(resumed.scan.pages == fixture.store.all().first?.pages)
 
         scan.delete()
         await release()
