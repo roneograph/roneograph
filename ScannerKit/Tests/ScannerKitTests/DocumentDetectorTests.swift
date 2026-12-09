@@ -265,7 +265,7 @@ struct DocumentDetectorTests {
 
     @Test func leavesTheAmountAndPlaceLabelsOfATaxiReceiptOutOfTheIssuers() {
         #expect(detector.detect(lines: cardTaxiReceipt, aspectRatio: 0.5).details.issuer == nil)
-        #expect(detector.detect(lines: meterTaxiReceipt, aspectRatio: 0.5).details.issuer == nil)
+        #expect(detector.detect(lines: meterTaxiReceipt, aspectRatio: 0.5).details.issuer == "Kerdal Taxi")
     }
 
     private var cardTaxiReceipt: [TextLine] {
@@ -294,6 +294,10 @@ struct DocumentDetectorTests {
 
     @Test func readsAParisTaxiMeterReceiptAsAReceipt() {
         #expect(detector.detect(lines: parisTaxiMeterReceipt, aspectRatio: 0.35).details.documentType == .receipt)
+    }
+
+    @Test func takesTheNameOfATaxiReadUncertainlyOverItsMeterReceipt() {
+        #expect(detector.detect(lines: parisTaxiMeterReceipt, aspectRatio: 0.35).details.issuer == "Vorelle Taxis")
     }
 
     @Test func leavesALabelCutIntoWordsOnItsRowOutOfTheIssuers() {

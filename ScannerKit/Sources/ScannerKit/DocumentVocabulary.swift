@@ -429,6 +429,9 @@ enum DocumentVocabulary {
         "importe", "importo", "totale", "subtotal", "sous-total", "lieu", "depart", "arrivee", "telephone", "phone", "tel", "telefon", "telefono",
     ]
 
+    /// Words naming a taxi or ride company, folded.
+    static let taxiWords: Set<String> = ["taxi", "taxis", "taxicab", "taxicabs", "vtc"]
+
     /// Countries and regions as printed in addresses, folded.
     static let countries: Set<String> = [
         "france", "deutschland", "germany", "allemagne", "italia", "italy", "italie", "espana", "spain", "espagne", "belgique", "belgie", "belgium",

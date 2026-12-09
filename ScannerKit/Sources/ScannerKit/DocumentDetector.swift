@@ -495,7 +495,7 @@ public struct DocumentDetector: Sendable {
             let isKnownName = indices.contains { index in clues[index].contains { $0.tag.isInNames } }
             if emblems.contains(Self.letters(text)) { return false }
             let inHeader = (line.frame.minY < 0.3 && (line.frame.minX < 0.5 || isKnownName)) || (line.frame.minY < 0.12 && page.isLarge(line))
-            guard inHeader, line.confidence > 0.5 || (line.confidence >= 0.5 && isConfirmed(line, by: evidence)), (3...60).contains(text.count), line.words.count <= 8, Double(letters) >= Double(text.count) * 0.6, digits <= 2,
+            guard inHeader, line.confidence > 0.5 || (line.confidence >= 0.5 && (isConfirmed(line, by: evidence) || namesATaxi(line))), (3...60).contains(text.count), line.words.count <= 8, Double(letters) >= Double(text.count) * 0.6, digits <= 2,
                   !(text.first?.isNumber ?? false), !text.contains("@"), !text.contains(":"), !text.lowercased().contains("www."), IssuerEvidence.domains(in: text).isEmpty,
                   !line.words.isEmpty else { return false }
             if startsLikeRecipient(line) || isGreeting(line, on: page) || startsWithConnector(line) || addressesTheReader(line) { return false }
@@ -686,6 +686,12 @@ public struct DocumentDetector: Sendable {
             let stemLetters = stem.filter(\.isLetter)
             return (!words.isEmpty && words.allSatisfy { name.contains($0.filter(\.isLetter)) }) || longWords.contains { stemLetters.contains($0) }
         } || evidence.legalNames.contains { letters($0.name) == name }
+    }
+
+    /// "VORELLE TAXIS": a name with the word of its trade, as a taxi prints at the top of its meter receipt, read right even when uncertainly.
+    private static func namesATaxi(_ line: Line) -> Bool {
+        let words = line.words.map(\.undottedKey)
+        return words.contains(where: DocumentVocabulary.taxiWords.contains) && words.contains { !DocumentVocabulary.taxiWords.contains($0) && $0.filter(\.isLetter).count >= 3 }
     }
 
     /// Articles start names as well as they end lines: "l'Assurance Maladie", "la Poste".
