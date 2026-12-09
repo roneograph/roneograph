@@ -46,6 +46,27 @@ struct PageCleanerTests {
         await #expect(throws: CancellationError.self) { try await PageCleaner(context: context) { _ in throw CancellationError() }.analyze(page) }
     }
 
+    @Test func tellsABlankPageFromOneWithMarks() async throws {
+        let cleaner = PageCleaner(context: context) { _ in (.up, nil) }
+        let text = SyntheticPage().render()
+        let paper = CIImage(color: CIColor(red: 0.95, green: 0.95, blue: 0.93)).cropped(to: text.extent)
+        let shadow = CIFilter(name: "CILinearGradient", parameters: [
+            "inputPoint0": CIVector(x: 0, y: 0), "inputPoint1": CIVector(x: text.extent.width, y: text.extent.height * 0.4),
+            "inputColor0": CIColor(red: 0.45, green: 0.45, blue: 0.45), "inputColor1": CIColor(red: 1, green: 1, blue: 1),
+        ])!.outputImage!.cropped(to: text.extent)
+        let otherSide = text.transformed(by: CGAffineTransform(scaleX: -1, y: 1).translatedBy(x: -text.extent.width, y: 0))
+            .applyingFilter("CIColorMatrix", parameters: ["inputAVector": CIVector(x: 0, y: 0, z: 0, w: 0.2)])
+            .composited(over: paper)
+            .applyingGaussianBlur(sigma: 2).cropped(to: text.extent)
+        let blurred = text.clampedToExtent().applyingGaussianBlur(sigma: 6).cropped(to: text.extent)
+
+        #expect(try await !cleaner.analyze(paper).hasMarks)
+        #expect(try await !cleaner.analyze(paper.applyingFilter("CIMultiplyCompositing", parameters: [kCIInputBackgroundImageKey: shadow])).hasMarks)
+        #expect(try await !cleaner.analyze(otherSide).hasMarks)
+        #expect(try await cleaner.analyze(text).hasMarks)
+        #expect(try await cleaner.analyze(blurred).hasMarks)
+    }
+
     @Test func aColoredStampKeepsColor() async throws {
         #expect(try await cleaner.analyze(SyntheticPage(stamp: true).render()).suggestedLook == .color)
     }

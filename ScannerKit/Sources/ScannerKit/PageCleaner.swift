@@ -42,15 +42,21 @@ public struct PageAnalysis: Equatable, Codable, Sendable {
     public var pictureFraction: Double
     /// Median height of the text lines as a share of the page's long side, nil without enough text.
     public var textLineHeight: Double?
+    /// Share of the page, away from its edges, covered by marks darker than the paper, even faint or blurred ones.
+    public var markFraction: Double
 
-    public init(orientation: PageOrientation, skewDegrees: Double, suggestedLook: PageLook, colorFraction: Double, pictureFraction: Double, textLineHeight: Double?) {
+    public init(orientation: PageOrientation, skewDegrees: Double, suggestedLook: PageLook, colorFraction: Double, pictureFraction: Double, textLineHeight: Double?, markFraction: Double) {
         self.orientation = orientation
         self.skewDegrees = skewDegrees
         self.suggestedLook = suggestedLook
         self.colorFraction = colorFraction
         self.pictureFraction = pictureFraction
         self.textLineHeight = textLineHeight
+        self.markFraction = markFraction
     }
+
+    /// Whether something is on the page: false for a blank one, even with the text of the other side showing through faintly.
+    public var hasMarks: Bool { markFraction >= 0.01 }
 }
 
 /// Turns a flattened page photo into a clean page: upright, straight, even lighting, white paper, the right look.
@@ -77,6 +83,8 @@ public struct PageCleaner: Sendable {
     /// Above this, shadow removal could wash out the pictures, so the page is only evened by its paper color.
     private let pictureFractionForPaperColor: Double = 0.15
     private let minimumSkew: Double = 0.15
+    /// Lighter than the ink of the skew, so text blurred into gray smudges still counts, while the other side showing through does not.
+    private let markDarkness: Float = 0.85
 
     private let context: CIContext
     private let readOrientation: @Sendable (CIImage) async throws -> (PageOrientation, Double?)
@@ -96,7 +104,7 @@ public struct PageCleaner: Sendable {
         let pictureFraction = pictureFraction(Bitmap(paper, longSide: statisticsSize, context: context))
         let colorFraction = colorFraction(normalized)
         let look: PageLook = colorFraction >= colorFractionForColor ? .color : .gray
-        return PageAnalysis(orientation: orientation, skewDegrees: skew(of: normalized), suggestedLook: look, colorFraction: colorFraction, pictureFraction: pictureFraction, textLineHeight: textLineHeight)
+        return PageAnalysis(orientation: orientation, skewDegrees: skew(of: normalized), suggestedLook: look, colorFraction: colorFraction, pictureFraction: pictureFraction, textLineHeight: textLineHeight, markFraction: markFraction(normalized))
     }
 
     public func render(_ page: CIImage, analysis: PageAnalysis, look: PageLook) -> CIImage {
@@ -207,6 +215,21 @@ public struct PageCleaner: Sendable {
             if lightest - darkest >= encodedColorChroma { colored += 1 }
         }
         return Double(colored) / Double(max(1, linear.count))
+    }
+
+    /// Away from the sides, where the desk or a shadow may remain.
+    private func markFraction(_ normalized: CIImage) -> Double {
+        let bitmap = Bitmap(normalized, longSide: statisticsSize, context: context)
+        let (width, height) = (bitmap.width, bitmap.height)
+        let band = Int(Double(min(width, height)) * skewEdgeBand)
+        var inside = 0, marked = 0
+        for i in 0..<bitmap.count {
+            let (x, y) = (i % width, i / width)
+            guard min(x, y, width - 1 - x, height - 1 - y) >= band else { continue }
+            inside += 1
+            if bitmap.luminance(i) < markDarkness { marked += 1 }
+        }
+        return Double(marked) / Double(max(1, inside))
     }
 
     // MARK: Text

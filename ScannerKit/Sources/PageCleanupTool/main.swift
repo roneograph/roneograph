@@ -89,7 +89,7 @@ for path in arguments.dropFirst() {
         try data.write(to: flat)
     }
     scan.pages.append(scanPage)
-    print(String(format: "%@: %@, %@, skew %.2f°, color %.4f, picture %.3f, line %.4f, analysis %.0f ms", name, analysis.suggestedLook.rawValue, analysis.orientation.rawValue, analysis.skewDegrees, analysis.colorFraction, analysis.pictureFraction, analysis.textLineHeight ?? 0, analyzed.timeIntervalSince(started) * 1000))
+    print(String(format: "%@: %@, %@, skew %.2f°, color %.4f, picture %.3f, marks %.4f, line %.4f, analysis %.0f ms", name, analysis.suggestedLook.rawValue, analysis.orientation.rawValue, analysis.skewDegrees, analysis.colorFraction, analysis.pictureFraction, analysis.markFraction, analysis.textLineHeight ?? 0, analyzed.timeIntervalSince(started) * 1000))
 }
 
 if !scan.pages.isEmpty {

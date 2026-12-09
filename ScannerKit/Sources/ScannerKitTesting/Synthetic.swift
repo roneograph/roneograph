@@ -151,5 +151,5 @@ extension Quad {
 
 extension PageAnalysis {
     /// An upright gray text page.
-    public static let sample = PageAnalysis(orientation: .up, skewDegrees: 0, suggestedLook: .gray, colorFraction: 0, pictureFraction: 0, textLineHeight: 0.0125)
+    public static let sample = PageAnalysis(orientation: .up, skewDegrees: 0, suggestedLook: .gray, colorFraction: 0, pictureFraction: 0, textLineHeight: 0.0125, markFraction: 0.05)
 }
