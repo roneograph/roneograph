@@ -830,6 +830,35 @@ struct DocumentDetectorTests {
         #expect(detector.detect(lines: lines).details.issuer == "Brightwater")
     }
 
+    @Test func neverTakesTheProductUnderTheReferencesToQuoteAsTheIssuer() {
+        let lines = [
+            TextLine(text: "- Références à rappeler -", frame: CGRect(x: 0.7, y: 0.235, width: 0.2, height: 0.011)),
+            line("Ornella Retraite Individuelle", y: 0.248),
+            line("Adhérent : Monsieur Jordan Ellery", y: 0.262),
+            line("Lorem ipsum", y: 0.5),
+        ]
+        #expect(detector.detect(lines: lines).details.issuer == nil)
+    }
+
+    @Test func takesTheLogoBesideTheReferencesAsTheIssuer() {
+        let lines = [
+            TextLine(text: "Vos références client", frame: CGRect(x: 0.7, y: 0.03, width: 0.2, height: 0.01)),
+            TextLine(text: "Client n° : 1208663", frame: CGRect(x: 0.7, y: 0.043, width: 0.2, height: 0.01)),
+            line("NORTHWIND", y: 0.038, height: 0.02),
+            line("Lorem ipsum", y: 0.5),
+        ]
+        #expect(detector.detect(lines: lines).details.issuer == "Northwind")
+    }
+
+    @Test func neverTakesTheProductOverItsContractNumberAsTheIssuer() {
+        let lines = [
+            line("Ornella Retraite Individuelle", y: 0.12),
+            line("Contrat n° 58260413", y: 0.133),
+            line("Lorem ipsum", y: 0.5),
+        ]
+        #expect(detector.detect(lines: lines).details.issuer == nil)
+    }
+
     @Test func repairsALogoMisreadWithTheNameOfTheGroupInTheFooter() {
         let lines = [
             line("BRIGHTWATE", y: 0.05, height: 0.025),

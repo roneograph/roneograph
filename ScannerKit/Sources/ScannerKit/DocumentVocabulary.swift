@@ -412,6 +412,9 @@ enum DocumentVocabulary {
         "groupe", "group", "gruppe", "grupo", "gruppo", "agence", "agency", "entreprise", "entreprises",
     ]
 
+    /// Words heading the references of the reader's file, folded: "Références à rappeler", "Your references".
+    static let referenceWords: Set<String> = ["reference", "references", "referenz", "referenzen", "referencia", "referencias", "riferimento", "riferimenti"]
+
     /// Words of headings, labels and form fields, folded, which names hardly ever contain: "Patient report", "Exemplaire adhérent", "Date".
     static let headingWords: Set<String> = [
         "report", "summary", "details", "detail", "notice", "notification", "memorandum", "transaction", "copy", "date", "page", "items",

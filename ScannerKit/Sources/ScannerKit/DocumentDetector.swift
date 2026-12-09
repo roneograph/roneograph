@@ -499,7 +499,7 @@ public struct DocumentDetector: Sendable {
                   !(text.first?.isNumber ?? false), !text.contains("@"), !text.contains(":"), !text.lowercased().contains("www."), IssuerEvidence.domains(in: text).isEmpty,
                   !line.words.isEmpty else { return false }
             if startsLikeRecipient(line) || isGreeting(line, on: page) || startsWithConnector(line) || addressesTheReader(line) { return false }
-            if isHeadingOrLabel(line) && !isCompanyName(line, evidence: evidence) || continuesALabel(line, on: page) { return false }
+            if isHeadingOrLabel(line) && !isCompanyName(line, evidence: evidence) || continuesALabel(line, on: page) || namesAProduct(line, on: page) { return false }
             let name = issuerName(of: line)
             if isAddress(line) && !page.isLarge(line) && !isOverAStreet(line, on: page) || name.isEmpty || isGeneric(name) { return false }
             return !indices.contains { index in
@@ -527,6 +527,16 @@ public struct DocumentDetector: Sendable {
     /// "personnalisé" under "Montant": the end of a label wrapped on two lines.
     private static func continuesALabel(_ line: Line, on page: Page) -> Bool {
         line.text.first?.isLowercase == true && page.lines.contains { isRightUnder(line, $0) && isHeadingOrLabel($0) }
+    }
+
+    /// "Ornella Retraite Individuelle" under "Références à rappeler" or over "Contrat n° 58260413": the product the reader holds, not who issues it.
+    private static func namesAProduct(_ line: Line, on page: Page) -> Bool {
+        page.lines.contains { other in
+            let isReferencesHeading = other.words.count <= 4 && !other.text.contains(where: \.isNumber) && other.words.contains { DocumentVocabulary.referenceWords.contains($0.key) }
+            let isUnderReferences = isReferencesHeading && !page.isLarge(line) && line.frame.minY > other.frame.midY && line.frame.minY - other.frame.maxY < other.frame.height * 1.5
+            let isContractNumber = [DocumentType.contract, .insurance].contains { numberLabels[$0]?.matches(in: other).isEmpty == false }
+            return isUnderReferences || (page.line(over: other)?.frame == line.frame && isContractNumber)
+        }
     }
 
     /// Followed by a legal form on the page: "Page & Fils SARL".
