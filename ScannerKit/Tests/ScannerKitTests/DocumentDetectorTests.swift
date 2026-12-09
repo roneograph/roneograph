@@ -589,7 +589,8 @@ struct DocumentDetectorTests {
 
     @Test(arguments: [
         "Patient Report", "Exemplaire adhérent", "Suivi de compte", "N° de ligne", "Départ / Arrivée", "Date", "Note d'information", "Montant",
-        "Montant personnalisé", "Sous-total", "Amount", "Betrag", "Importe", "Lieu arrivée", "Lieu de départ",
+        "Montant personnalisé", "Sous-total", "Amount", "Betrag", "Importe", "Lieu arrivée", "Lieu de départ", "Téléphone", "Telephone", "Phone",
+        "Tél.", "Telefon",
     ])
     func neverTakesAHeadingOrALabelAsTheIssuer(text: String) {
         let lines = [line(text, y: 0.05, height: 0.025), line("Corvane Analytics", y: 0.1), line("Lorem ipsum", y: 0.5)]
