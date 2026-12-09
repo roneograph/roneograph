@@ -265,6 +265,23 @@ struct DocumentDateTests {
         #expect(date(["Billet", "Samedi 14 mars 2026"], monthFirst: false, scanned: "2026-01-10") == "2026-03-14")
     }
 
+    @Test(arguments: [
+        "Contrat régi par la loi n° 94-512 du 14 mai 1994 et par le Code des assurances",
+        "Conformément à la loi Informatique et Libertés du 6 janvier 1998, vous disposez d'un droit d'accès",
+        "En application du décret n° 2004-374 du 29 avril 2004 relatif aux contrats d'épargne",
+        "Gemäß dem Gesetz vom 12.05.2004 über die Verarbeitung Ihrer Daten",
+        "As required by the Consumer Credit Act of 3 May 2004",
+        "Conforme a la Ley 15/1999, de 13 de diciembre de 1999, de protección de datos",
+        "Ai sensi della legge n. 675 del 31 dicembre 1996 sulla tutela dei dati",
+    ])
+    func aDateInTheNameOfALawIsNotTheDateOfTheDocument(text: String) {
+        #expect(dates(["Bulletin d'adhésion", text]) == [nil, nil])
+    }
+
+    @Test func readsTheDateOfAnOrderAfterALaw() {
+        #expect(dates(["Arrêté n° 2026-118 du 12/03/2026", "Vu la loi n° 94-512 du 14 mai 1994"]) == ["2026-03-12", "2026-03-12"])
+    }
+
     /// The date read on a device writing dates `monthFirst`, from the page scanned at 6 PM on the `scanned` day.
     private func date(_ texts: [String], monthFirst: Bool, scanned: String? = nil) -> String? {
         let lines = texts.enumerated().map { TextLine(text: $1, frame: CGRect(x: 0.1, y: 0.1 + Double($0) * 0.03, width: 0.5, height: 0.011)) }

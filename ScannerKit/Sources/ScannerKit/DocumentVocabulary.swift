@@ -317,6 +317,13 @@ enum DocumentVocabulary {
         "date terme", "date de terme", "date du terme", "terme du contrat", "terme de l'adhésion", "liquidation", "maturity",
     ]
 
+    /// Names of laws with the words between them and their date: "la loi n° 78-17 du", "the Housing Act of", "Gesetz vom", "Ley 15/1999, de".
+    /// "Arrêté" alone also heads an order dated by its own title, so only "l'arrêté" names one.
+    static let lawDatePrepositions = [
+        "loi": ["du"], "décret": ["du"], "ordonnance": ["du"], "l'arrêté": ["du"], "law": ["of"], "act": ["of"],
+        "gesetz": ["vom"], "gesetzes": ["vom"], "verordnung": ["vom"], "ley": ["de"], "decreto": ["de", "del"], "legge": ["del"],
+    ]
+
     /// Words before the date money was taken or paid, the date of a debit notice or a paid stamp but never of an invoice that also gives its date.
     static let debitDateLabels = [
         "prélevé", "prélevée", "prélèvement", "débité", "debited", "abgebucht", "buchen", "addebito", "addebitato", "payé le", "payée le", "paid on",

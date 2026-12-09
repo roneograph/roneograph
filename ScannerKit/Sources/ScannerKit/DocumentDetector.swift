@@ -915,6 +915,7 @@ public struct DocumentDetector: Sendable {
         let matches = Self.dateMatches(in: text, monthFirst: monthFirst, timeZone: timeZone)
         return matches.enumerated().compactMap { index, match in
             let previousEnd = index > 0 ? matches[index - 1].range.upperBound : text.startIndex
+            if Self.lawReference.firstMatch(in: text, range: NSRange(previousEnd..<match.range.lowerBound, in: text)) != nil { return nil }
             let between = Self.trimmed(text[previousEnd..<match.range.lowerBound])
             let isPeriodEnd = index > 0 && DocumentVocabulary.periodEnds.contains(between)
             let next = index + 1 < matches.count ? Self.trimmed(text[match.range.upperBound..<matches[index + 1].range.lowerBound]) : nil
@@ -1016,6 +1017,9 @@ public struct DocumentDetector: Sendable {
 
     /// "Lyon, le", "Leipzig, den", "En Madrid, a", "Bologna,"; a plain "Le" or "Date" before the date counts as much.
     private static let placeAndDate = try! NSRegularExpression(pattern: #"^(fait a |en )?[\p{L}' \-]{2,30}, ?(le|den|a|li|il)?$"#)
+    private static let lawReference = try! NSRegularExpression(pattern: #"\b(?:"# + DocumentVocabulary.lawDatePrepositions.map { law, prepositions in
+        NSRegularExpression.escapedPattern(for: folded(law)) + #"\b[^;:]{0,40}?\b(?:"# + prepositions.joined(separator: "|") + ")"
+    }.joined(separator: "|") + #")\s*$"#)
     private static let postcode = try! NSRegularExpression(pattern: #"\b[A-Z]{1,2}\d[A-Z\d]? ?\d[A-Z]{2}\b"#)
 
     private static func trimmed(_ text: Substring) -> String {
