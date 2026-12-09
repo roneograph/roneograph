@@ -340,6 +340,13 @@ enum DocumentVocabulary {
         "inc", "llc", "corp", "sl", "slu", "sau", "spa", "srl", "srls", "sapa", "bv", "nv",
     ]
 
+    /// Legal forms written in full, as their folded words: "Halvora Vie, Société Anonyme au capital de".
+    static let spelledLegalForms = [
+        "société anonyme", "société par actions simplifiée", "société à responsabilité limitée", "société en nom collectif", "société civile",
+        "société coopérative", "aktiengesellschaft", "gesellschaft mit beschränkter haftung", "sociedad anónima", "sociedad limitada",
+        "società per azioni", "società a responsabilità limitata", "public limited company", "limited liability company",
+    ].map { $0.split(separator: " ").map(DocumentDetector.folded) }
+
     /// Signs printed after brand names, never part of the name: "Northwind®" is "Northwind".
     static let trademarkSigns: Set<Character> = ["®", "©", "™", "℠"]
 
@@ -399,7 +406,7 @@ enum DocumentVocabulary {
     /// Words that tell what kind of sender a name is, folded: alone, or with a place, they name nobody, as "Assurances" or "Avocats à la Cour".
     static let genericNameWords: Set<String> = [
         "assurance", "assurances", "insurance", "versicherung", "versicherungen", "seguro", "seguros", "assicurazione", "assicurazioni",
-        "prevoyance", "mutuelle", "banque", "bank", "banca", "banco", "societe", "society", "company", "compagnie", "gesellschaft", "sociedad",
+        "vie", "life", "prevoyance", "mutuelle", "banque", "bank", "banca", "banco", "societe", "society", "company", "compagnie", "gesellschaft", "sociedad",
         "societa", "restaurant", "ristorante", "restaurante", "brasserie", "cafe", "bar", "hotel", "avocat", "avocats", "lawyers", "attorneys",
         "rechtsanwalt", "rechtsanwalte", "abogados", "avvocati", "cour", "court", "direction", "generale", "general", "service", "services",
         "groupe", "group", "gruppe", "grupo", "gruppo", "agence", "agency", "entreprise", "entreprises",

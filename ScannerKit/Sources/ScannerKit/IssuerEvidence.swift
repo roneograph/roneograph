@@ -137,17 +137,17 @@ struct IssuerEvidence {
     private static let connectors: Set<String> = ["de", "du", "des", "di", "del", "della", "delle", "y", "et", "und", "and", "of", "le", "la", "les", "il"]
     private static let sentenceStarts: Set<String> = ["tra", "entre", "between", "zwischen", "der", "die", "das", "the", "el", "par", "by", "from", "con", "with", "mit"]
 
-    /// The capitalized words right before a legal form, without trademark signs: "Voltaria Énergie" in "Voltaria® Énergie SAS au capital de 500 000 €".
+    /// The capitalized words right before a legal form, abbreviated or in full, without trademark signs: "Voltaria Énergie" in "Voltaria® Énergie SAS au capital de 500 000 €".
     static func legalNames(in line: DocumentDetector.Line) -> [String] {
         let tokens = line.tokens
         var names: [String] = []
-        for (index, token) in tokens.enumerated() where index > 0 && DocumentDetector.isLegalForm(token) {
+        for (index, token) in tokens.enumerated() where index > 0 && (DocumentDetector.isLegalForm(token) || startsASpelledLegalForm(tokens, at: index)) {
             var words: [Substring] = []
             for previous in tokens[..<index].reversed() {
                 var text = Substring(previous.text.filter { !DocumentVocabulary.trademarkSigns.contains($0) })
                 if text.isEmpty { continue }
                 if words.isEmpty, text.hasSuffix(",") { text = text.dropLast() }
-                guard !text.isEmpty, !text.hasSuffix(","), !text.hasSuffix(":"), !text.hasSuffix(")"), !"·|-–—(".contains(text) else { break }
+                guard !text.isEmpty, !text.hasSuffix(","), !text.hasSuffix(":"), !text.hasSuffix(")"), !"·|-–—(".contains(text), !DocumentDetector.isLegalForm(previous) else { break }
                 let isConnector = connectors.contains(previous.key) || previous.text == "&"
                 guard isConnector || text.first?.isUppercase == true, words.count < 6 else { break }
                 words.insert(text, at: 0)
@@ -159,6 +159,12 @@ struct IssuerEvidence {
             names.append(DocumentDetector.titleCased(words.map(String.init)))
         }
         return names
+    }
+
+    private static func startsASpelledLegalForm(_ tokens: [DocumentDetector.Token], at index: Int) -> Bool {
+        DocumentVocabulary.spelledLegalForms.contains { form in
+            index + form.count <= tokens.count && zip(form, tokens[index...]).allSatisfy { $0 == $1.key }
+        }
     }
 }
 

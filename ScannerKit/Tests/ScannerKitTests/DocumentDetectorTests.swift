@@ -796,14 +796,26 @@ struct DocumentDetectorTests {
         #expect(detected.issuerEvidence == ["voltaria-energie.fr", "123456789", "FR12123456789"])
     }
 
-    @Test func usesTheNameBeforeALegalFormWithoutAHeader() {
+    @Test(arguments: [
+        "Brightwater Broadband Ltd · Registered in England and Wales No. 01234567",
+        "Brightwater Broadband, Société Anonyme au capital de 10 000 euros - Entreprise régie par le Code des assurances",
+        "Brightwater Broadband, société par actions simplifiée au capital de 10 000 €",
+        "Brightwater Broadband Aktiengesellschaft, Sitz Hamburg",
+    ])
+    func usesTheNameBeforeALegalFormWithoutAHeader(footer: String) {
         let lines = [
             line("Mr Jordan Ellery", y: 0.15),
             line("Your bill", y: 0.25, height: 0.02),
             line("Lorem ipsum", y: 0.5),
-            line("Brightwater Broadband Ltd · Registered in England and Wales No. 01234567", y: 0.94, height: 0.008),
+            line(footer, y: 0.94, height: 0.008),
         ]
         #expect(detector.detect(lines: lines).details.issuer == "Brightwater Broadband")
+    }
+
+    @Test(arguments: ["SAS, société par actions simplifiée au capital de 10 000 €", "nwater Vie, Société Anonyme au capital de 10 000 euros"])
+    func neverTakesALegalFormOrAnInsuranceLineAsTheName(legalMention: String) {
+        let lines = [line("BRIGHTWATER", y: 0.08), line("Lorem ipsum", y: 0.5), line(legalMention, y: 0.94, height: 0.008)]
+        #expect(detector.detect(lines: lines).details.issuer == "Brightwater")
     }
 
     @Test func keepsAnAmpersandInTheNameBeforeALegalForm() {
