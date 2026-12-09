@@ -110,7 +110,7 @@ enum DocumentVocabulary {
             numberLabels: [
                 "contract number", "contract n°", "agreement number", "n° de contrat", "numéro de contrat", "contrat n°", "vertragsnummer", "vertrag n°",
                 "n° de contrato", "número de contrato", "contrato n°", "numero contratto", "contratto n°", "n° contratto",
-            ]
+            ] + membershipNumberLabels
         ),
         Entry(
             documentType: .payslip,
@@ -194,7 +194,7 @@ enum DocumentVocabulary {
                 "policy number", "policy n°", "n° de police", "police n°", "numéro de police", "contrat n°", "n° de contrat", "numéro de contrat",
                 "versicherungsschein-nr", "versicherungsscheinnummer", "versicherungsnummer", "vertragsnummer", "n° de póliza", "número de póliza",
                 "póliza n°", "polizza n°", "numero di polizza", "n° polizza",
-            ]
+            ] + membershipNumberLabels
         ),
         Entry(
             documentType: .medical,
@@ -231,7 +231,7 @@ enum DocumentVocabulary {
             numberLabels: [
                 "certificate n°", "certificate number", "n° d'attestation", "numéro d'attestation", "attestation n°", "certificat n°",
                 "bescheinigungsnummer", "zertifikatsnummer", "certificado n°", "número de certificado", "certificato n°", "numero certificato", "^n°",
-            ]
+            ] + membershipNumberLabels
         ),
         Entry(
             documentType: nil,
@@ -243,6 +243,12 @@ enum DocumentVocabulary {
                 "n° de cliente", "referencia", "codice cliente", "riferimento", "n° pratica",
             ]
         ),
+    ]
+
+    /// The number of a membership in a group insurance or retirement contract, printed on its contract, statements and tax certificates.
+    static let membershipNumberLabels = [
+        "n° d'adhésion", "numéro d'adhésion", "adhésion n°", "n° de l'adhésion", "numéro de l'adhésion", "n° d'adhérent", "numéro d'adhérent",
+        "adhérent n°", "n° adhérent", "membership number", "membership n°", "mitgliedsnummer", "número de afiliado", "numero di adesione",
     ]
 
     /// Salutations, closings and subject lines.

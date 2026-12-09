@@ -976,6 +976,23 @@ struct DocumentDetectorTests {
         #expect(detector.detect(lines: lines).details.number == number)
     }
 
+    @Test(arguments: [
+        ("ATTESTATION FISCALE", "N° d'adhésion : 48120573", DocumentType.certificate),
+        ("ATTESTATION D'ASSURANCE", "Adhésion N° : 48120573", .insurance),
+        ("CONTRAT", "Numéro de l'Adhésion 48120573", .contract),
+        ("POLICY SCHEDULE", "Membership number: 48120573", .insurance),
+    ])
+    func readsTheMembershipNumberOfAnInsuranceContract(title: String, label: String, documentType: DocumentType) {
+        let details = detector.detect(lines: [line(title, y: 0.2, height: 0.02), line(label, y: 0.25)]).details
+        #expect(details.documentType == documentType)
+        #expect(details.number == "48120573")
+    }
+
+    @Test func readsTheMembershipNumberUnderItsLabel() {
+        let lines = [line("ATTESTATION D'ASSURANCE", y: 0.05, height: 0.02), line("Adhésion N°:", y: 0.2), line("48120573", y: 0.215), line("Lorem ipsum dolor sit amet", y: 0.5)]
+        #expect(detector.detect(lines: lines).details.number == "48120573")
+    }
+
     @Test func readsTheNumberInTheNextColumn() {
         let lines = [line("INVOICE", y: 0.05, height: 0.02), TextLine(text: "Invoice no.", frame: CGRect(x: 0.6, y: 0.2, width: 0.15, height: 0.011)), TextLine(text: "INV-104829", frame: CGRect(x: 0.8, y: 0.2, width: 0.15, height: 0.011))]
         #expect(detector.detect(lines: lines).details.number == "INV-104829")
