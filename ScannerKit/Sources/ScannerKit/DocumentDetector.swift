@@ -703,7 +703,7 @@ public struct DocumentDetector: Sendable {
             let bonuses: [Double] = [
                 line.words.contains(where: isLegalForm) ? 3 : 0,
                 evidence.domains.contains { domain($0.domain, matches: name) } ? 3 : 0,
-                evidence.legalNames.contains { $0.line != line.text && Self.letters($0.name) == letters } ? 4 : 0,
+                evidence.legalNames.contains { $0.line != line.text && (Self.letters($0.name) == letters || nameWords(of: $0.name).starts(with: nameWords(of: name))) } ? 4 : 0,
                 line.startsWithProfessionalTitle ? 2 : 0,
                 below.prefix(2).contains { !IssuerEvidence.identifiers(in: $0.text).isEmpty || $0.words.first.map(isLegalForm) == true } ? 2 : 0,
                 isUnderIssuerLabel(line, on: page) ? 4 : 0,
@@ -719,11 +719,27 @@ public struct DocumentDetector: Sendable {
                 if organizations.contains(where: { $0.contains(letters) && letters.count * 3 >= $0.count * 2 }) { scored[index].score += 1 }
             }
         }
-        let legalName = evidence.legalNames.first { name in
+        let legalNames = evidence.legalNames.filter { name in
             !isGeneric(name.name) && (name.isInHeaderOrFooter || name.hasIdentifier || evidence.domains.contains { domain($0.domain, matches: name.name) })
         }
-        guard let best = scored.max(by: { $0.score < $1.score }), best.isLikely || legalName == nil else { return legalName?.name }
+        let company = company(among: legalNames.map(\.name))
+        guard let best = scored.max(by: { $0.score < $1.score }), best.isLikely || company == nil else { return company }
         return issuerName(of: best.line)
+    }
+
+    /// The name the companies of a group listed together share, as "Halvora" for "Halvora Iard" and "Halvora Vie", else the first name.
+    private static func company(among names: [String]) -> String? {
+        guard let first = names.first else { return nil }
+        let group = names.filter { nameWords(of: $0).first == nameWords(of: first).first }
+        guard group.count >= 2 else { return first }
+        let shared = group.dropFirst().reduce(nameWords(of: first).count) { count, name in min(count, zip(nameWords(of: first), nameWords(of: name)).prefix { $0 == $1 }.count) }
+        let name = first.split(whereSeparator: \.isWhitespace).prefix(shared).joined(separator: " ")
+        return isGeneric(name) ? first : name
+    }
+
+    /// The letters of each word of a name.
+    private static func nameWords(of name: String) -> [String] {
+        name.split(whereSeparator: \.isWhitespace).map { letters(String($0)) }
     }
 
     /// The pieces of a logo over the printed name, as "JUNIPER" and "BAKERY" over "Juniper Avenue Bakery": large candidates above a fuller one set right under the logo,

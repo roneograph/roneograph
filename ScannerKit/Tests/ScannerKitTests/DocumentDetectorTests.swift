@@ -812,6 +812,24 @@ struct DocumentDetectorTests {
         #expect(detector.detect(lines: lines).details.issuer == "Brightwater Broadband")
     }
 
+    @Test func takesTheNameSharedByTheCompaniesOfAGroup() {
+        let lines = [
+            line("Lorem ipsum", y: 0.5),
+            line("Brightwater Iard, SA au capital de 10 000 euros - Entreprise régie par le Code des assurances", y: 0.93, height: 0.008),
+            line("Brightwater Vie, SA au capital de 20 000 euros - Entreprise régie par le Code des assurances", y: 0.94, height: 0.008),
+        ]
+        #expect(detector.detect(lines: lines).details.issuer == "Brightwater")
+    }
+
+    @Test func takesAHeaderNameTheLegalNameStartsWith() {
+        let lines = [
+            line("BRIGHTWATER", y: 0.08),
+            line("Lorem ipsum", y: 0.5),
+            line("Brightwater Vie, SA au capital de 20 000 euros - Entreprise régie par le Code des assurances", y: 0.94, height: 0.008),
+        ]
+        #expect(detector.detect(lines: lines).details.issuer == "Brightwater")
+    }
+
     @Test(arguments: ["SAS, société par actions simplifiée au capital de 10 000 €", "nwater Vie, Société Anonyme au capital de 10 000 euros"])
     func neverTakesALegalFormOrAnInsuranceLineAsTheName(legalMention: String) {
         let lines = [line("BRIGHTWATER", y: 0.08), line("Lorem ipsum", y: 0.5), line(legalMention, y: 0.94, height: 0.008)]
