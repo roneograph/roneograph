@@ -138,7 +138,7 @@ struct CameraView: View {
             .disabled(!camera.canShowLastPage)
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityLabel(camera.pageCount.counted("page"))
-            .accessibilityValue(camera.hasPageInProgress ? "Processing" : "")
+            .accessibilityValue(camera.hasPageInProgress ? "Processing" : scan.scan.pages.last.flatMap { scan.noTextWarning(for: $0) } ?? "")
 
             Button(action: camera.shutter) {
                 ZStack {
@@ -198,6 +198,9 @@ private struct PageStack: View {
                 PageImage(url: scan.previewURL(of: page), revision: page.revision)
                     .frame(width: 48, height: 60)
                     .clipShape(RoundedRectangle(cornerRadius: 4))
+                    .overlay(alignment: .topLeading) {
+                        if scan.hasNoReadableText(page) { NoTextBadge().offset(x: -8, y: -8) }
+                    }
             } else {
                 RoundedRectangle(cornerRadius: 4).fill(.white.opacity(count > 0 ? 0.3 : 0.12)).frame(width: 48, height: 60)
             }
@@ -224,8 +227,13 @@ private struct LastPageView: View {
         NavigationStack {
             Group {
                 if let page = scan.scan.pages.last {
-                    PageImage(url: scan.previewURL(of: page), revision: page.revision)
-                        .padding()
+                    VStack(spacing: 12) {
+                        PageImage(url: scan.previewURL(of: page), revision: page.revision)
+                        if let warning = scan.noTextWarning(for: page) {
+                            NoTextWarning(text: warning).font(.subheadline)
+                        }
+                    }
+                    .padding()
                 }
             }
             .navigationTitle("Page \(scan.scan.pages.count)")

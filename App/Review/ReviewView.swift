@@ -86,16 +86,23 @@ private struct PageGrid: View {
 
     private func pageButton(_ page: ScanPage, number: Int) -> some View {
         let pages = scan.scan.pages
+        let warning = scan.noTextWarning(for: page)
         return Button { open(page) } label: {
-            Color.clear
-                .aspectRatio(Paper.a4.aspectRatio, contentMode: .fit)
-                .overlay {
-                    PageImage(url: scan.previewURL(of: page), revision: page.revision, maximumSize: 600)
-                        .shadow(color: .black.opacity(0.18), radius: 3, y: 1)
+            VStack(alignment: .leading, spacing: 6) {
+                Color.clear
+                    .aspectRatio(Paper.a4.aspectRatio, contentMode: .fit)
+                    .overlay {
+                        PageImage(url: scan.previewURL(of: page), revision: page.revision, maximumSize: 600)
+                            .shadow(color: .black.opacity(0.18), radius: 3, y: 1)
+                    }
+                if let warning {
+                    NoTextWarning(text: warning).font(.caption)
                 }
+            }
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Page \(number), \(page.look.title)")
+        .accessibilityValue(warning ?? "")
         .accessibilityHint("Changes its look, rotates, crops or deletes it")
         .accessibilityActions {
             if number > 1 {

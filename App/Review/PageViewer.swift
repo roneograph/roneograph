@@ -43,6 +43,11 @@ struct PageViewer: View {
     private var tools: some View {
         if let page {
             VStack(spacing: 12) {
+                if let warning = scan.noTextWarning(for: page) {
+                    NoTextWarning(text: warning)
+                        .font(.footnote)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
                 LookPicker(look: Binding(get: { page.cleanup.look }, set: { scan.setLook($0, of: [page.id]) }))
                     .pickerStyle(.segmented)
                 HStack {
