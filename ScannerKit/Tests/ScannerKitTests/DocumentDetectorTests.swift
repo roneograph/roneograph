@@ -292,6 +292,27 @@ struct DocumentDetectorTests {
             ]
     }
 
+    @Test func readsAParisTaxiMeterReceiptAsAReceipt() {
+        #expect(detector.detect(lines: parisTaxiMeterReceipt, aspectRatio: 0.35).details.documentType == .receipt)
+    }
+
+    /// A Paris taxi meter receipt in a monospaced font, its labels cut into words by wide spacing.
+    private var parisTaxiMeterReceipt: [TextLine] {
+        let rows: [(String, Double, Double, Double, Float)] = [
+            ("VORELLE TAXIS", 0.33, 0.082, 0.33, 0.5), ("N° Stat.:", 0.09, 0.133, 0.27, 0.5), ("N° Immat", 0.09, 0.152, 0.24, 0.5),
+            ("Commune", 0.09, 0.17, 0.2, 1), ("de", 0.33, 0.169, 0.06, 1), ("rattachement:", 0.415, 0.174, 0.38, 1), ("4127", 0.77, 0.129, 0.13, 1),
+            ("KT-402-RV", 0.62, 0.154, 0.27, 0.5), ("PARIS", 0.416, 0.188, 0.15, 1), ("Date:", 0.087, 0.221, 0.15, 1),
+            ("Départ: 08:05", 0.087, 0.238, 0.36, 1), ("02/10/2026", 0.59, 0.224, 0.3, 1), ("Arrivée: 08:31", 0.5, 0.235, 0.39, 1),
+            ("Distance:", 0.087, 0.257, 0.26, 1), ("9.4", 0.68, 0.254, 0.12, 1), ("Lieu départ:", 0.088, 0.27, 0.35, 1),
+            ("Lieu arrivée:", 0.083, 0.322, 0.38, 1), ("Tarif(s) appliqué(s)", 0.083, 0.391, 0.58, 0.5), ("Prise en", 0.083, 0.409, 0.24, 1),
+            ("charge", 0.316, 0.41, 0.2, 1), ("3.00 €", 0.7, 0.406, 0.18, 1), ("TOTAL TTC", 0.07, 0.49, 0.28, 1), ("21.60 €", 0.65, 0.49, 0.22, 1),
+            ("Total TVA 10.00%", 0.08, 0.523, 0.47, 0.5), ("1.96 €", 0.68, 0.525, 0.19, 1), ("Total HT", 0.075, 0.543, 0.24, 1),
+            ("19.64 €", 0.66, 0.541, 0.21, 1), ("Adresse de réclamation:", 0.062, 0.677, 0.68, 1), ("14 rue des Glycines", 0.15, 0.762, 0.59, 1),
+            ("75999 Paris", 0.15, 0.781, 0.4, 1), ("Nom client:", 0.054, 0.815, 0.33, 1), ("Exemplaire client", 0.2, 0.968, 0.5, 1),
+        ]
+        return rows.map { TextLine(text: $0, frame: CGRect(x: $1, y: $2, width: $3, height: $2 < 0.1 ? 0.022 : 0.017), confidence: $4) }
+    }
+
     @Test(arguments: ["Tavolo 4", "Table 12", "Mesa 3"])
     func neverTakesALabelWithItsNumberAsTheIssuer(text: String) {
         let lines = [line(text, y: 0.12), line("Lorem ipsum", y: 0.5), line("Dolor sit amet", y: 0.52)]

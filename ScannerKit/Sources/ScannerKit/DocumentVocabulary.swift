@@ -70,6 +70,8 @@ enum DocumentVocabulary {
                 "document provisoire", "ristorante",
                 "^tisch", "bedienung", "es bediente sie", "kellner", "trinkgeld", "vielen dank für ihren besuch", "^mesa", "camarero", "camarera",
                 "le atendió", "comensales", "propina", "^tavolo", "coperto", "coperti", "cameriere", "servizio incluso", "servizio compreso",
+                "n° stat", "n° immat", "commune de rattachement", "lieu départ", "lieu de départ", "lieu arrivée", "lieu d'arrivée", "prise en charge",
+                "tarif(s) appliqué(s)", "tarifs appliqués", "adresse de réclamation", "nom client",
             ],
             numberLabels: [
                 "receipt n°", "receipt number", "ticket n°", "n° de ticket", "beleg-nr", "belegnummer", "bon n°", "^n°", "documento n°", "scontrino n°",
