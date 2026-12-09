@@ -177,7 +177,8 @@ enum DocumentVocabulary {
                 "insurance certificate", "certificate of insurance", "certificate of motor insurance", "insurance policy", "policy schedule",
                 "attestation d'assurance", "contrat d'assurance", "conditions particulières", "avis d'échéance", "carte verte", "versicherungsschein",
                 "versicherungspolice", "versicherungsbestätigung", "póliza", "póliza de seguro", "certificado de seguro", "polizza",
-                "polizza assicurativa", "certificato di assicurazione", "quietanza",
+                "polizza assicurativa", "certificato di assicurazione", "quietanza", "épargne atteinte", "situation annuelle", "état de situation",
+                "situation de votre adhésion", "valorisation de votre adhésion",
             ],
             nameWords: [
                 "assurance", "assurances", "insurance", "versicherung", "*versicherung", "seguro", "seguros", "assicurazione", "assicurazioni",
@@ -188,7 +189,7 @@ enum DocumentVocabulary {
                 "versicherungsnehmer", "versicherungsnehmerin", "versicherungsnummer", "versicherungsschein-nr", "versicherungssumme", "beitrag",
                 "jahresbeitrag", "selbstbeteiligung", "tomador", "asegurado", "prima", "prima anual", "coberturas", "franquicia", "n° de póliza",
                 "responsabilidad civil", "contraente", "assicurato", "premio", "premio annuo", "massimale", "garanzie", "polizza n°",
-                "periodo di copertura", "responsabilità civile",
+                "periodo di copertura", "responsabilità civile", "unité de compte", "unités de compte", "valeur de la part",
             ],
             numberLabels: [
                 "policy number", "policy n°", "n° de police", "police n°", "numéro de police", "contrat n°", "n° de contrat", "numéro de contrat",

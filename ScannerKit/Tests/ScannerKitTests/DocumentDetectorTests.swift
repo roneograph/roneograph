@@ -147,6 +147,40 @@ struct DocumentDetectorTests {
         #expect(detected.parts.type == nil)
     }
 
+    @Test func theAnnualStatementOfARetirementContractIsInsurance() {
+        let lines = [
+            line("ORVALIS", y: 0.05, height: 0.03),
+            line("Orvalis Retraite Plus", y: 0.11),
+            line("Adhésion N° : 48120573", y: 0.13),
+            line("Date effet : 12/04/2015", y: 0.145),
+            line("ÉPARGNE ATTEINTE DE VOTRE ADHÉSION AU 31/12/2025 :", y: 0.34),
+            line("Compte-tenu des opérations intervenues dans l'exercice", y: 0.356),
+            line("Supports Unités de Compte", y: 0.42),
+            line("Valeur de la part", y: 0.42),
+            line("Nombre de parts", y: 0.42),
+            line("Epargne atteinte", y: 0.42),
+            line("Fonds Horizon Durable 118,42 € 63,2104 7 485,43 €", y: 0.445),
+        ]
+        #expect(detector.detect(lines: lines).details.documentType == .insurance)
+    }
+
+    @Test func theLetterSendingTheAnnualStatementOfARetirementContractIsInsurance() {
+        let lines = [
+            line("ORVALIS", y: 0.05, height: 0.03),
+            line("Références", y: 0.14),
+            line("Votre Contrat :", y: 0.158),
+            line("Orvalis Retraite Plus", y: 0.173),
+            line("Adhésion N° : 48120573", y: 0.189),
+            line("Lyon, le 8 avril 2026", y: 0.35),
+            line("Situation annuelle de votre adhésion", y: 0.38),
+            line("Madame,", y: 0.41),
+            line("Je vous prie de trouver ci-joint la valorisation de votre adhésion Orvalis Retraite Plus arrêtée au", y: 0.43),
+            line("31 décembre 2025, ainsi que le récapitulatif des mouvements effectués au cours de l'année.", y: 0.443),
+            line("Je vous prie d'agréer, Madame, l'expression de mes sentiments distingués.", y: 0.6),
+        ]
+        #expect(detector.detect(lines: lines).details.documentType == .insurance)
+    }
+
     @Test(arguments: [
         ["Table 4", "2 couverts", "Serveur : Inès", "TOTAL TTC 42,00", "TVA 10% 3,82", "Merci et à bientôt"],
         ["Table 4", "Server: Dana", "2 covers", "Subtotal 38.00", "VAT 20% 7.60", "Thank you for dining with us"],
