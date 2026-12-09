@@ -722,19 +722,31 @@ public struct DocumentDetector: Sendable {
         let legalNames = evidence.legalNames.filter { name in
             !isGeneric(name.name) && (name.isInHeaderOrFooter || name.hasIdentifier || evidence.domains.contains { domain($0.domain, matches: name.name) })
         }
-        let company = company(among: legalNames.map(\.name))
+        let group = group(among: legalNames.map(\.name))
+        let company = group ?? legalNames.first?.name
         guard let best = scored.max(by: { $0.score < $1.score }), best.isLikely || company == nil else { return company }
-        return issuerName(of: best.line)
+        let name = issuerName(of: best.line)
+        if let group, let word = nameWords(of: name).first, let groupWord = nameWords(of: group).first, isMisreading(word, of: groupWord) { return group }
+        return name
     }
 
-    /// The name the companies of a group listed together share, as "Halvora" for "Halvora Iard" and "Halvora Vie", else the first name.
-    private static func company(among names: [String]) -> String? {
+    /// Whether a word is a longer word read with one letter wrong, missing or extra, as "HALVOR" or "Halvoraa" in a logo for "Halvora".
+    private static func isMisreading(_ word: String, of other: String) -> Bool {
+        let (a, b) = (Array(word), Array(other))
+        guard a != b, min(a.count, b.count) >= 5, abs(a.count - b.count) <= 1 else { return false }
+        let prefix = zip(a, b).prefix { $0 == $1 }.count
+        let suffix = zip(a.reversed(), b.reversed()).prefix { $0 == $1 }.count
+        return prefix + suffix >= max(a.count, b.count) - 1
+    }
+
+    /// The name the companies of a group listed together share, as "Halvora" for "Halvora Iard" and "Halvora Vie": read alike twice, it is no misreading.
+    private static func group(among names: [String]) -> String? {
         guard let first = names.first else { return nil }
         let group = names.filter { nameWords(of: $0).first == nameWords(of: first).first }
-        guard group.count >= 2 else { return first }
+        guard group.count >= 2 else { return nil }
         let shared = group.dropFirst().reduce(nameWords(of: first).count) { count, name in min(count, zip(nameWords(of: first), nameWords(of: name)).prefix { $0 == $1 }.count) }
         let name = first.split(whereSeparator: \.isWhitespace).prefix(shared).joined(separator: " ")
-        return isGeneric(name) ? first : name
+        return isGeneric(name) ? nil : name
     }
 
     /// The letters of each word of a name.

@@ -830,6 +830,22 @@ struct DocumentDetectorTests {
         #expect(detector.detect(lines: lines).details.issuer == "Brightwater")
     }
 
+    @Test func repairsALogoMisreadWithTheNameOfTheGroupInTheFooter() {
+        let lines = [
+            line("BRIGHTWATE", y: 0.05, height: 0.025),
+            line("d'assurances", y: 0.076, height: 0.025),
+            line("Lorem ipsum", y: 0.5),
+            line("Brightwater Iard, SA au capital de 10 000 euros", y: 0.93, height: 0.008),
+            line("Brightwater Vie, SA au capital de 20 000 euros", y: 0.94, height: 0.008),
+        ]
+        #expect(detector.detect(lines: lines).details.issuer == "Brightwater")
+    }
+
+    @Test func keepsTheLogoOverALegalNameReadOnce() {
+        let lines = [line("BRIGHTWATER", y: 0.05, height: 0.025), line("Lorem ipsum", y: 0.5), line("Brightwatel Vie, SA au capital de 20 000 euros", y: 0.94, height: 0.008)]
+        #expect(detector.detect(lines: lines).details.issuer == "Brightwater")
+    }
+
     @Test(arguments: ["SAS, société par actions simplifiée au capital de 10 000 €", "nwater Vie, Société Anonyme au capital de 10 000 euros"])
     func neverTakesALegalFormOrAnInsuranceLineAsTheName(legalMention: String) {
         let lines = [line("BRIGHTWATER", y: 0.08), line("Lorem ipsum", y: 0.5), line(legalMention, y: 0.94, height: 0.008)]
