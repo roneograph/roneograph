@@ -500,6 +500,7 @@ public struct DocumentDetector: Sendable {
                   !line.words.isEmpty else { return false }
             if startsLikeRecipient(line) || isGreeting(line, on: page) || startsWithConnector(line) || addressesTheReader(line) { return false }
             if isHeadingOrLabel(line) && !isCompanyName(line, evidence: evidence) || continuesALabel(line, on: page) || namesAProduct(line, on: page) { return false }
+            if goesOnInTheRow(line, on: page) { return false }
             let name = issuerName(of: line)
             if isAddress(line) && !page.isLarge(line) && !isOverAStreet(line, on: page) || name.isEmpty || isGeneric(name) { return false }
             return !indices.contains { index in
@@ -537,6 +538,13 @@ public struct DocumentDetector: Sendable {
             let isContractNumber = [DocumentType.contract, .insurance].contains { numberLabels[$0]?.matches(in: other).isEmpty == false }
             return isUnderReferences || (page.line(over: other)?.frame == line.frame && isContractNumber)
         }
+    }
+
+    /// "Commune" before "de" and "rattachement :" on its row: the start of a phrase in one size cut into words by wide spacing, as in a monospaced font.
+    private static func goesOnInTheRow(_ line: Line, on page: Page) -> Bool {
+        guard let next = page.neighbor(of: line, toTheRight: true) else { return false }
+        let sameSize = max(line.frame.height, next.frame.height) < min(line.frame.height, next.frame.height) * 1.3
+        return sameSize && next.frame.minX - line.frame.maxX < line.frame.height * 2.5 && startsWithConnector(next)
     }
 
     /// Followed by a legal form on the page: "Page & Fils SARL".
