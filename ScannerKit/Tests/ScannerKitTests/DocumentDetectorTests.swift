@@ -698,6 +698,43 @@ struct DocumentDetectorTests {
         #expect(detector.detect(lines: lines).issuerEvidence.isEmpty)
     }
 
+    @Test func leavesTheReadersEmailFilledInAFormOutOfTheKeysAndTheIssuers() {
+        let lines = [
+            line("PELVOUX ASSURANCES", y: 0.04, height: 0.03),
+            line("Nom : DOE  Prénom : JANE", y: 0.22),
+            TextLine(text: "e-mail :", frame: CGRect(x: 0.32, y: 0.275, width: 0.04, height: 0.008)),
+            TextLine(text: "jane.doe@acme-consulting.com", frame: CGRect(x: 0.38, y: 0.27, width: 0.22, height: 0.011)),
+            line("Société : Acme Consulting", y: 0.29),
+            line("Lorem ipsum", y: 0.5),
+        ]
+        let detected = detector.detect(lines: lines)
+        #expect(detected.details.issuer == "Pelvoux Assurances")
+        #expect(detected.issuerEvidence.isEmpty)
+    }
+
+    @Test(arguments: ["Votre adresse e-mail : jane.doe@acme-consulting.com", "Mon e-mail: jane.doe@acme-consulting.com", "Your email address: jane.doe@acme-consulting.com"])
+    func leavesTheReadersOwnEmailOutOfTheKeys(text: String) {
+        let lines = [line("PELVOUX ASSURANCES", y: 0.04, height: 0.03), line(text, y: 0.2), line("Lorem ipsum", y: 0.5)]
+        #expect(detector.detect(lines: lines).issuerEvidence.isEmpty)
+    }
+
+    @Test func leavesTheEmailUnderTheOwnersNameOutOfTheKeys() {
+        let lines = [
+            line("PELVOUX ASSURANCES", y: 0.04, height: 0.03),
+            line("Jane Doe", y: 0.2),
+            line("jane.doe@acme-consulting.com", y: 0.212),
+            line("Lorem ipsum", y: 0.5),
+        ]
+        #expect(detector.detect(lines: lines).issuerEvidence == ["acme-consulting.com"])
+        let owner = Owner(name: "Jane Doe", kind: .person)
+        #expect(detector.detect(lines: lines, owners: OwnerMatcher(owners: [owner], defaultOwnerID: owner.id)).issuerEvidence.isEmpty)
+    }
+
+    @Test func keepsTheIssuersEmailAfterItsLabel() {
+        let lines = [line("PELVOUX ASSURANCES", y: 0.04, height: 0.03), line("Tél. : 01 23 45 67 89 · Courriel : contact@pelvoux-assurances.fr", y: 0.08), line("Lorem ipsum", y: 0.5)]
+        #expect(detector.detect(lines: lines).issuerEvidence == ["pelvoux-assurances.fr"])
+    }
+
     @Test(arguments: [
         ("SIRET 123 456 789 00012", ["123456789"]),
         ("RCS Lyon 123 456 789", ["123456789"]),

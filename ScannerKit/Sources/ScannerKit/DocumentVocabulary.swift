@@ -349,6 +349,16 @@ enum DocumentVocabulary {
         "enviar a", "cliente", "fatturare a", "intestatario",
     ]
 
+    /// Labels of an e-mail field, folded: "E-mail", "Adresse électronique", "E-Mail-Adresse".
+    static let emailLabels: Set<String> = [
+        "e-mail", "email", "mail", "courriel", "adresse e-mail", "adresse email", "adresse mail", "adresse electronique", "adresse courriel",
+        "e-mail address", "email address", "mail address", "e-mail-adresse", "email-adresse", "e-mail adresse", "correo electronico",
+        "indirizzo email", "indirizzo e-mail", "posta elettronica",
+    ]
+
+    /// The words making an e-mail label the reader's, folded: "Votre e-mail", "My email".
+    static let readerPossessives: Set<String> = ["mon", "ma", "votre", "ton", "ta", "my", "your", "ihre", "meine", "deine", "su", "tu", "mi", "tuo", "suo", "vostro"]
+
     /// Labels over or before the name of who issued the document, folded: "Producer", "Émis par".
     static let issuerLabels: Set<String> = [
         "producer", "issued by", "issuer", "seller", "supplier", "emis par", "emetteur", "vendeur", "fournisseur", "aussteller", "verkaufer",

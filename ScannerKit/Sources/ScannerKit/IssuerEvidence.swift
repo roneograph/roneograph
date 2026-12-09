@@ -23,7 +23,8 @@ struct IssuerEvidence {
     init(page: DocumentDetector.Page) {
         for line in page.lines where line.isOnTheIssuerSide {
             let isInHeaderOrFooter = line.frame.minY < 0.3 || line.frame.minY > 0.8
-            for domain in Self.domains(in: line.text) where !domains.contains(where: { $0.domain == domain }) && !Self.isSoftwareProvider(domain) {
+            let readers = Self.holdsTheReadersEmail(line, on: page) ? Self.domains(in: Self.emailAddresses(in: line.text)) : []
+            for domain in Self.domains(in: line.text) where !readers.contains(domain) && !domains.contains(where: { $0.domain == domain }) && !Self.isSoftwareProvider(domain) {
                 domains.append(Domain(domain: domain, isInHeaderOrFooter: isInHeaderOrFooter))
             }
             let lineIdentifiers = Self.identifiers(in: line.text)
@@ -73,6 +74,28 @@ struct IssuerEvidence {
             let registrable = labels.suffix(keep)
             guard let stem = registrable.first, stem.count >= 3, stem.contains(where: \.isLetter), !DocumentVocabulary.mailProviders.contains(stem) else { return nil }
             return registrable.joined(separator: ".")
+        }
+    }
+
+    private static func emailAddresses(in text: String) -> String {
+        text.split(whereSeparator: \.isWhitespace).filter { $0.contains("@") }.joined(separator: " ")
+    }
+
+    /// Whether the e-mail addresses on a line are the reader's: filled in an e-mail field of a form, written after "Votre e-mail" or "My email",
+    /// or right under the owner's or the recipient's name and address. An issuer prints its own after a bare label, as "Courriel : contact@…".
+    private static func holdsTheReadersEmail(_ line: DocumentDetector.Line, on page: DocumentDetector.Page) -> Bool {
+        guard line.text.contains("@") else { return false }
+        if page.lines.contains(where: { ($0.isOwn || $0.role == .recipient) && DocumentDetector.isRightUnder(line, $0) }) { return true }
+        if let label = page.neighbor(of: line, toTheRight: false) {
+            var words = label.words.map(\.key)
+            if let first = words.first, DocumentVocabulary.readerPossessives.contains(first) { words.removeFirst() }
+            if DocumentVocabulary.emailLabels.contains(words.joined(separator: " ")) { return true }
+        }
+        let words = line.words.map(\.key)
+        return words.indices.contains { index in
+            DocumentVocabulary.readerPossessives.contains(words[index]) && (1...2).contains { length in
+                index + length < words.count && DocumentVocabulary.emailLabels.contains(words[(index + 1)...(index + length)].joined(separator: " "))
+            }
         }
     }
 
