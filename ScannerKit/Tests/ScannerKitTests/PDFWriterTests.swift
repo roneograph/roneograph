@@ -97,6 +97,7 @@ struct PDFWriterTests {
         let data = try PDFWriter(context: context).data(pages: [PDFPageContent(image: page, look: .color)], title: "", defaultPaper: .a4)
         #expect(data.range(of: Data("/Indexed".utf8)) != nil)
         #expect(data.range(of: Data("/DCTDecode".utf8)) == nil)
+        #expect(data.range(of: Data("/BitsPerComponent 4".utf8)) != nil)
 
         let size = Paper.a4.size, source = SyntheticPage.size
         let rendered = try colorPixels(ofFirstPageOf: data)
@@ -358,24 +359,24 @@ struct PDFWriterTests {
         let dictionary = try #require(CGPDFStreamGetDictionary(image))
         #expect(CGPDFDictionaryGetInteger(dictionary, "Width", &width) && CGPDFDictionaryGetInteger(dictionary, "Height", &height))
         var pixels = [UInt8](repeating: 0, count: width * height)
-        var bits: CGPDFInteger = 0
-        #expect(CGPDFDictionaryGetInteger(dictionary, "BitsPerComponent", &bits))
-        if format == .raw, bits == 8 {
-            var space: CGPDFArrayRef?, table: CGPDFStringRef?
-            #expect(CGPDFDictionaryGetArray(dictionary, "ColorSpace", &space))
-            #expect(space.map { CGPDFArrayGetString($0, 3, &table) } == true)
-            let colors = try #require(table.flatMap { CGPDFStringGetBytePtr($0) }), indexes = [UInt8](bytes)
-            for index in pixels.indices {
-                let color = colors + Int(indexes[index]) * 3
-                pixels[index] = UInt8((Int(color[0]) * 299 + Int(color[1]) * 587 + Int(color[2]) * 114 + 500) / 1000)
-            }
-        } else if format == .raw {
+        if format == .raw {
             let packed = [UInt8](bytes), row = (width + 1) / 2
+            var values = [UInt8](repeating: 0, count: width * height)
             for y in 0..<height {
                 for x in 0..<width {
                     let byte = packed[y * row + x / 2]
-                    pixels[y * width + x] = (x.isMultiple(of: 2) ? byte >> 4 : byte & 15) * 17
+                    values[y * width + x] = x.isMultiple(of: 2) ? byte >> 4 : byte & 15
                 }
+            }
+            var space: CGPDFArrayRef?, table: CGPDFStringRef?
+            if CGPDFDictionaryGetArray(dictionary, "ColorSpace", &space), space.map({ CGPDFArrayGetString($0, 3, &table) }) == true {
+                let colors = try #require(table.flatMap { CGPDFStringGetBytePtr($0) })
+                for index in pixels.indices {
+                    let color = colors + Int(values[index]) * 3
+                    pixels[index] = UInt8((Int(color[0]) * 299 + Int(color[1]) * 587 + Int(color[2]) * 114 + 500) / 1000)
+                }
+            } else {
+                pixels = values.map { $0 * 17 }
             }
         } else {
             let decoded = try #require(CGImageSourceCreateWithData(bytes as CFData, nil).flatMap { CGImageSourceCreateImageAtIndex($0, 0, nil) })

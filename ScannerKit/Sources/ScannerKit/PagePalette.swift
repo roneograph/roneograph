@@ -1,11 +1,11 @@
-/// A color page as one index per pixel into 16 grays followed by the few colors of the page:
+/// A color page as one index per pixel into 10 grays followed by up to 6 colors of the page, so a PDF stores it in 4 bits per pixel:
 /// text, logos, stamps and colored ink keep sharp edges, and the indexes are small once compressed without loss.
 struct PagePalette {
-    static let grays = 16
-    static let colors = 16
+    static let grays = 10
+    static let colors = 6
     /// A pixel keeps its color from this difference between its channels, of 255: a pale seal stays in color, the tint left on the paper does not.
     static let chroma = 12
-    private static let refinements = 4
+    private static let refinements = 6
 
     /// Red, green and blue of each entry.
     let table: [UInt8]
@@ -29,23 +29,20 @@ struct PagePalette {
             }
         }
 
-        var table = (0..<Self.grays).flatMap { [UInt8](repeating: UInt8($0 * 255 / (Self.grays - 1)), count: 3) }
+        let grays = (0..<Self.grays).map { Double($0 * 255 / (Self.grays - 1)) }.map { Color(red: $0, green: $0, blue: $0) }
         var entry = [UInt8](repeating: 0, count: bins.count)
         let used = bins.indices.filter { bins[$0].count > 0 }
-        let colors = Self.colors(of: used.map { bins[$0] })
-        for (bin, color) in zip(used, Self.nearest(of: used.map { bins[$0] }, in: colors)) {
-            entry[bin] = UInt8(Self.grays + color)
+        let colors = Self.colors(of: used.map { bins[$0] }, grays: grays)
+        for (bin, nearest) in zip(used, Self.nearest(of: used.map { bins[$0] }, in: grays + colors)) {
+            entry[bin] = UInt8(nearest)
         }
-        for color in colors {
-            table += [UInt8(color.red.rounded()), UInt8(color.green.rounded()), UInt8(color.blue.rounded())]
-        }
+        self.table = (grays + colors).flatMap { [UInt8($0.red.rounded()), UInt8($0.green.rounded()), UInt8($0.blue.rounded())] }
         for y in 0..<height {
             let row = pixels + y * bytesPerRow
             for x in 0..<width where indexes[y * width + x] == .max {
                 indexes[y * width + x] = entry[Self.bin(Int(row[x * 4]), Int(row[x * 4 + 1]), Int(row[x * 4 + 2]))]
             }
         }
-        self.table = table
         self.indexes = indexes
     }
 
@@ -59,6 +56,12 @@ struct PagePalette {
 
         var mean: Color {
             Color(red: Double(red) / Double(count), green: Double(green) / Double(count), blue: Double(blue) / Double(count))
+        }
+
+        /// The pixels count more the more colorful they are, so the faint color fringes around black text do not take the entries of a logo or a stamp.
+        var weight: Double {
+            let color = mean
+            return Double(count) * (max(color.red, color.green, color.blue) - min(color.red, color.green, color.blue))
         }
     }
 
@@ -74,7 +77,7 @@ struct PagePalette {
         }
     }
 
-    /// Bins that take the same color, with how far their pixels spread around it on each channel.
+    /// Bins that take the same color, with how far their weighted pixels spread around it on each channel.
     private struct Box {
         var bins: [Bin]
         var mean = Color()
@@ -82,10 +85,16 @@ struct PagePalette {
 
         init(_ bins: [Bin]) {
             self.bins = bins
-            mean = PagePalette.mean(of: bins)
+            var total = 0.0
+            for bin in bins {
+                let color = bin.mean, weight = bin.weight
+                total += weight
+                mean.red += weight * color.red; mean.green += weight * color.green; mean.blue += weight * color.blue
+            }
+            if total > 0 { mean = Color(red: mean.red / total, green: mean.green / total, blue: mean.blue / total) }
             for bin in bins {
                 let color = bin.mean
-                for channel in 0..<3 { spread[channel] += Double(bin.count) * (color[channel] - mean[channel]) * (color[channel] - mean[channel]) }
+                for channel in 0..<3 { spread[channel] += bin.weight * (color[channel] - mean[channel]) * (color[channel] - mean[channel]) }
             }
         }
 
@@ -103,8 +112,8 @@ struct PagePalette {
     }
 
     /// The colors that stay the closest to the pixels: the box whose pixels spread the most is split at its mean, on the channel where they spread the most,
-    /// then each color moves to the mean of the pixels it is the nearest to.
-    private static func colors(of bins: [Bin]) -> [Color] {
+    /// then each color moves to the mean of the pixels it is the nearest to; pixels nearer to a gray go to the gray, so they do not dull the colors.
+    private static func colors(of bins: [Bin], grays: [Color]) -> [Color] {
         guard !bins.isEmpty else { return [] }
         var boxes = [Box(bins)]
         while boxes.count < colors, let index = boxes.indices.filter({ boxes[$0].bins.count > 1 }).max(by: { boxes[$0].spread.max()! < boxes[$1].spread.max()! }) {
@@ -117,7 +126,9 @@ struct PagePalette {
         var colors = boxes.map(\.mean)
         for _ in 0..<refinements {
             var groups = [[Bin]](repeating: [], count: colors.count)
-            for (bin, color) in zip(bins, nearest(of: bins, in: colors)) { groups[color].append(bin) }
+            for (bin, nearest) in zip(bins, nearest(of: bins, in: grays + colors)) where nearest >= grays.count {
+                groups[nearest - grays.count].append(bin)
+            }
             colors = zip(colors, groups).map { $1.isEmpty ? $0 : mean(of: $1) }
         }
         return colors
