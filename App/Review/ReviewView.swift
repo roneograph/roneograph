@@ -23,7 +23,19 @@ struct ReviewView: View {
             SendBar(app: app, scan: scan)
         }
         .navigationBarTitleDisplayMode(.inline)
+        .navigationBarBackButtonHidden()
+        .background(SwipeBack())
         .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Button { app.path = [] } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "arrow.left")
+                        Text("All Scans")
+                    }
+                }
+                .fontWeight(.semibold)
+                .accessibilityLabel("All Scans")
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 Button { app.startScan() } label: {
                     HStack(spacing: 4) {
@@ -53,6 +65,50 @@ struct ReviewView: View {
         }
     }
 
+}
+
+/// Hiding the back button turns off swiping back, from the edge or across the page: this turns it on again while the view is in the window.
+private struct SwipeBack: UIViewRepresentable {
+    func makeUIView(context: Context) -> Enabler { Enabler() }
+    func updateUIView(_ view: Enabler, context: Context) {}
+
+    final class Enabler: UIView {
+        private var delegates: [PopDelegate] = []
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            if window == nil {
+                for delegate in delegates where delegate.gesture?.delegate === delegate { delegate.gesture?.delegate = delegate.original }
+                delegates = []
+                return
+            }
+            var responder: UIResponder? = self
+            while let next = responder?.next, !(next is UINavigationController) { responder = next }
+            guard delegates.isEmpty, let navigation = responder?.next as? UINavigationController else { return }
+            for gesture in [navigation.interactivePopGestureRecognizer, navigation.interactiveContentPopGestureRecognizer].compactMap(\.self) {
+                let delegate = PopDelegate(navigation: navigation, gesture: gesture)
+                gesture.delegate = delegate
+                delegates.append(delegate)
+            }
+        }
+    }
+
+    final class PopDelegate: NSObject, UIGestureRecognizerDelegate {
+        weak var navigation: UINavigationController?
+        weak var gesture: UIGestureRecognizer?
+        weak var original: UIGestureRecognizerDelegate?
+
+        init(navigation: UINavigationController, gesture: UIGestureRecognizer) {
+            self.navigation = navigation
+            self.gesture = gesture
+            original = gesture.delegate
+        }
+
+        func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+            guard let navigation else { return false }
+            return navigation.viewControllers.count > 1 && navigation.transitionCoordinator == nil
+        }
+    }
 }
 
 private struct PageGrid: View {
