@@ -69,6 +69,12 @@ struct RoneographApp: App {
     #endif
 }
 
+/// The camera screen, which stays up when it goes on with a new scan.
+private struct CameraCover: Identifiable {
+    let scan: ScanModel
+    var id: Int { 0 }
+}
+
 struct RootView: View {
     @Bindable var app: AppModel
     let camera: CameraModel
@@ -86,8 +92,8 @@ struct RootView: View {
                     }
                 }
         }
-        .fullScreenCover(item: $app.camera) { scan in
-            CameraView(camera: camera, session: session, scan: scan, close: app.closeCamera) { app.finishCapture(scan) }
+        .fullScreenCover(item: Binding { app.camera.map(CameraCover.init) } set: { app.camera = $0?.scan }) { cover in
+            CameraView(camera: camera, session: session, scan: cover.scan, close: app.closeCamera, done: { app.finishCapture(cover.scan) }, next: app.startNextScan)
         }
         .sheet(isPresented: $app.showingSettings) {
             SettingsView(app: app, settings: app.settings)

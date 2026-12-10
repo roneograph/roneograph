@@ -54,7 +54,7 @@ public protocol CameraDevice: AnyObject, Sendable {
 @MainActor @Observable
 public final class CameraModel {
     public enum Hint: Equatable, Sendable {
-        case pointAtPage, moveFarther, moveCloser, moreLight, cleanLens, holdStill, tapToCapture, captureFailed, cameraUnavailable, added(Int)
+        case pointAtPage, moveFarther, moveCloser, moreLight, cleanLens, holdStill, tapToCapture, captureFailed, cameraUnavailable, added(Int), newScan
 
         public var text: String {
             switch self {
@@ -68,6 +68,7 @@ public final class CameraModel {
             case .captureFailed: "The photo failed · try again"
             case .cameraUnavailable: "Camera unavailable"
             case .added(let page): "Page \(page) added · next page"
+            case .newScan: "New scan · next page"
             }
         }
 
@@ -80,6 +81,7 @@ public final class CameraModel {
             case .captureFailed: "exclamationmark.triangle.fill"
             case .cameraUnavailable: "video.slash"
             case .added: "checkmark.circle.fill"
+            case .newScan: "doc.badge.plus"
             default: nil
             }
         }
@@ -110,7 +112,7 @@ public final class CameraModel {
     private let settings: SettingsStore
     @ObservationIgnored private var trigger = CaptureTrigger()
     @ObservationIgnored private var signature: PageSignature?
-    private var photoTasks: [UUID: Task<Void, Never>] = [:]
+    private var photoTasks: [UUID: (scanID: UUID, task: Task<Void, Never>)] = [:]
     private weak var scan: ScanModel?
 
     public init(device: CameraDevice, settings: SettingsStore) {
@@ -143,7 +145,7 @@ public final class CameraModel {
         switch state {
         case .pageCutOff: return .moveFarther
         case .pageTooSmall: return .moveCloser
-        case .waitingForNextPage: return .added(pageCount)
+        case .waitingForNextPage: return pageCount == 0 ? .newScan : .added(pageCount)
         case .searching, .steadying, .capture:
             if captureFailed { return .captureFailed }
             if smudged { return .cleanLens }
@@ -155,11 +157,14 @@ public final class CameraModel {
 
     /// Pages of the scan, including those still being taken or processed.
     public var pageCount: Int {
-        (scan?.scan.pages.count ?? 0) + (scan?.processing ?? 0) + photoTasks.count
+        (scan?.scan.pages.count ?? 0) + (scan?.processing ?? 0) + photosBeingTaken
     }
 
     /// A page is still being taken or processed.
-    public var hasPageInProgress: Bool { !photoTasks.isEmpty || (scan?.processing ?? 0) > 0 }
+    public var hasPageInProgress: Bool { photosBeingTaken > 0 || (scan?.processing ?? 0) > 0 }
+
+    /// The photos being taken for the scan, not for the one before it.
+    private var photosBeingTaken: Int { photoTasks.values.count { $0.scanID == scan?.id } }
 
     /// The last page sheet can open: it would show the last page captured, not one before it.
     public var canShowLastPage: Bool { !(scan?.scan.pages.isEmpty ?? true) && !hasPageInProgress }
@@ -203,6 +208,11 @@ public final class CameraModel {
         capture()
     }
 
+    /// Takes the next pages for another scan; the page in view went to the scan before, so it still waits for another page.
+    public func startNext(_ scan: ScanModel) {
+        self.scan = scan
+    }
+
     /// Lets the page in view be captured again, once the last page was deleted to retake it.
     public func retake() {
         trigger.reset()
@@ -210,7 +220,7 @@ public final class CameraModel {
 
     /// Waits until every photo taken is added to the scan and processed.
     public func waitUntilIdle() async {
-        while let task = photoTasks.values.first { await task.value }
+        while let photo = photoTasks.values.first { await photo.task.value }
         await scan?.waitUntilIdle()
     }
 
@@ -249,12 +259,12 @@ public final class CameraModel {
         captures += 1
         captureFailed = false
         let id = UUID()
-        photoTasks[id] = Task {
+        photoTasks[id] = (scan.id, Task {
             defer { photoTasks[id] = nil }
             if let photo = try? await device.capturePhoto(flash: flash), scan.addPhoto(photo, liveQuad: quad) { return }
             captureFailed = true
             trigger.reset()
             state = .searching
-        }
+        })
     }
 }

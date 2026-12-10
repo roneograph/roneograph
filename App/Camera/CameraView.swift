@@ -10,6 +10,8 @@ struct CameraView: View {
     let scan: ScanModel
     let close: () -> Void
     let done: () -> Void
+    /// Keeps the pages taken as one scan and returns the new one the next pages go to.
+    let next: () -> ScanModel
     @State private var flashOverlay = false
     @State private var showingLastPage = false
     /// The name of the scan when the camera opened on a scan that already had pages.
@@ -53,7 +55,7 @@ struct CameraView: View {
         }
         .preferredColorScheme(.dark)
         .statusBarHidden()
-        .task(id: scan.scan.id) { await camera.start(scan: scan) }
+        .task { await camera.start(scan: scan) }
         .onDisappear {
             camera.stop()
             UIApplication.shared.isIdleTimerDisabled = false
@@ -129,13 +131,14 @@ struct CameraView: View {
     }
 
     private var bottomBar: some View {
-        HStack {
+        HStack(alignment: .shutter) {
             Button {
                 showingLastPage = true
             } label: {
                 PageStack(scan: scan, count: camera.pageCount, isWaiting: camera.hasPageInProgress)
             }
             .disabled(!camera.canShowLastPage)
+            .alignmentGuide(.shutter) { $0[VerticalAlignment.center] }
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityLabel(camera.pageCount.counted("page"))
             .accessibilityValue(camera.hasPageInProgress ? "Processing" : scan.scan.pages.last.flatMap { scan.noTextWarning(for: $0) } ?? "")
@@ -149,18 +152,28 @@ struct CameraView: View {
                 .frame(width: 72, height: 72)
             }
             .disabled(!camera.canCapture)
+            .alignmentGuide(.shutter) { $0[VerticalAlignment.center] }
             .accessibilityLabel("Capture")
 
-            Button("Done") {
-                camera.stop()
-                done()
-            }
+            VStack(alignment: .trailing, spacing: 12) {
+                Button("New Scan") {
+                    addingTo = nil
+                    camera.startNext(next())
+                }
+                .buttonStyle(.glass)
+                .accessibilityHint("Keeps these pages as one document and scans the next one.")
+                Button("Done") {
+                    camera.stop()
+                    done()
+                }
                 .buttonStyle(.glassProminent)
-                .controlSize(.large)
-                .fontWeight(.semibold)
-                .opacity(camera.pageCount == 0 ? 0 : 1)
-                .disabled(camera.pageCount == 0)
-                .frame(maxWidth: .infinity, alignment: .trailing)
+                .alignmentGuide(.shutter) { $0[VerticalAlignment.center] }
+            }
+            .controlSize(.large)
+            .fontWeight(.semibold)
+            .opacity(camera.pageCount == 0 ? 0 : 1)
+            .disabled(camera.pageCount == 0)
+            .frame(maxWidth: .infinity, alignment: .trailing)
         }
     }
 
@@ -185,6 +198,15 @@ struct CameraView: View {
             .buttonStyle(.glassProminent)
         }
     }
+}
+
+private extension VerticalAlignment {
+    /// The middle of the shutter, which the page stack and Done line up with, New Scan going above Done.
+    enum Shutter: AlignmentID {
+        static func defaultValue(in context: ViewDimensions) -> CGFloat { context[VerticalAlignment.center] }
+    }
+
+    static let shutter = VerticalAlignment(Shutter.self)
 }
 
 private struct PageStack: View {

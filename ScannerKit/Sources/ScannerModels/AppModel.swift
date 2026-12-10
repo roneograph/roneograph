@@ -127,6 +127,12 @@ public final class AppModel {
         return model
     }
 
+    /// Keeps the pages taken so far as one scan, which waits on Home, and goes on in the camera with a new scan.
+    public func startNextScan() -> ScanModel {
+        camera?.finishCapture()
+        return startScan()
+    }
+
     /// Opens a scan from Home in Review.
     public func open(_ id: UUID) {
         guard scans.contains(where: { $0.id == id }) else { return }

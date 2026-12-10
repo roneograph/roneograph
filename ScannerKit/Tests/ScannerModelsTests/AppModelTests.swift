@@ -249,6 +249,27 @@ struct AppModelTests {
         #expect(app.scans.allSatisfy { $0.sent == nil })
     }
 
+    @Test func aNewScanFromTheCameraKeepsThePagesTakenAsAScanWaitingOnHome() async throws {
+        let fixture = try Fixture()
+        let app = AppModel(processor: fixture.processor, settings: fixture.settings)
+        let first = app.startScan()
+        first.addPhoto(SyntheticPhoto.jpeg(), liveQuad: nil)
+        let second = app.startNextScan()
+
+        #expect(app.camera === second)
+        #expect(second.id != first.id)
+        #expect(!first.canDeleteCapturedPage)
+        #expect(app.path.isEmpty)
+        await first.waitUntilIdle()
+        #expect(app.scans.map(\.id) == [first.id])
+
+        second.addPhoto(SyntheticPhoto.jpeg(), liveQuad: nil)
+        await second.waitUntilIdle()
+        app.finishCapture(second)
+        #expect(app.path == [second.id])
+        #expect(Set(app.notSent.map(\.id)) == [first.id, second.id])
+    }
+
     @Test func closingANewScanWithoutPagesStaysOnTheReview() async throws {
         let fixture = try Fixture()
         let app = AppModel(processor: fixture.processor, settings: fixture.settings)

@@ -153,6 +153,31 @@ final class CameraModelTests {
         #expect(device.photos == 2)
     }
 
+    @Test func aNextScanTakesOnlyTheNextPage() async {
+        holdStill(camera, from: 0)
+        let next = fixture.scanModel(title: "Next")
+        camera.startNext(next)
+        #expect(camera.pageCount == 0)
+        #expect(!camera.hasPageInProgress)
+        #expect(camera.hint == .newScan)
+
+        holdStill(camera, from: 1)
+        await camera.waitUntilIdle()
+        await scan.waitUntilIdle()
+        #expect(device.photos == 1)
+        #expect(scan.scan.pages.count == 1)
+        #expect(next.scan.pages.isEmpty)
+
+        camera.handle(LiveFrame(quad: nil, imageSize: size, time: 3))
+        camera.handle(LiveFrame(quad: nil, imageSize: size, time: 3.5))
+        holdStill(camera, from: 4)
+        await camera.waitUntilIdle()
+        #expect(device.photos == 2)
+        #expect(scan.scan.pages.count == 1)
+        #expect(next.scan.pages.count == 1)
+        #expect(camera.hint == .added(1))
+    }
+
     @Test func hintsHowToFrameThePage() async {
         camera.handle(LiveFrame(quad: nil, imageSize: size, time: 0, lowLight: true))
         #expect(camera.hint == .moreLight)
