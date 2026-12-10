@@ -355,7 +355,7 @@ struct ArchiverTests {
         try await app.archive([scan])
         #expect(uploader.uploads.isEmpty)
         #expect(scan.scan.archiving?.state == .waiting("The server is not ready (error 503)."))
-        #expect(app.scans.first?.status == "Waiting for Paperless · 1 page")
+        #expect(app.scans.first?.status() == "Waiting for Paperless · 1 page")
 
         server.answer("GET", "/api/correspondents/", #"{"results": [{"id": 4, "name": "Lumen Energy"}]}"#)
         await app.archiver?.resume()
@@ -502,7 +502,7 @@ struct ArchiverTests {
         #expect(scan.scan.sent?.method == .paperless)
         #expect(scan.scan.archiving == nil)
         #expect(uploadFiles().isEmpty)
-        #expect(app.scans.first?.status.hasPrefix("Archived") == true)
+        #expect(app.scans.first?.status().hasPrefix("Archived") == true)
     }
 
     @Test func aPageThatIsNotPaperlessAnsweringTheUploadDoesNotArchiveTheScan() async throws {
@@ -536,7 +536,7 @@ struct ArchiverTests {
         #expect(uploader.uploads.count == 2)
         #expect(uploader.uploads[1].delay == .seconds(30))
         #expect(uploader.uploads[1].body == uploader.uploads[0].body)
-        #expect(app.scans.first?.status == "Waiting for Paperless · 1 page")
+        #expect(app.scans.first?.status() == "Waiting for Paperless · 1 page")
 
         app.archiver?.complete(UploadResult(scanID: scan.id, status: nil, error: .notConnectedToInternet))
         #expect(uploader.uploads[2].delay == .seconds(60))
@@ -566,7 +566,7 @@ struct ArchiverTests {
         #expect(scan.scan.archiving?.state == .failed("The server refused the token."))
         #expect(uploader.uploads.count == 1)
         #expect(uploadFiles().isEmpty)
-        #expect(app.scans.first?.status == "Not archived: The server refused the token.")
+        #expect(app.scans.first?.status() == "Not archived: The server refused the token.")
         #expect(app.notSent.map(\.id) == [scan.id])
     }
 

@@ -107,6 +107,24 @@ final class ScanStoreTests {
         #expect(store.size(of: []) < withPDF)
     }
 
+    @Test func sizesOneScanFromItsFolderAndItsPDF() throws {
+        let bill = Scan(name: "Bill"), letter = Scan(name: "Letter")
+        #expect(store.size(of: bill) == 0)
+        for scan in [bill, letter] {
+            try store.save(scan)
+            try Data(count: 100_000).write(to: store.photoURL(scanID: scan.id, pageID: UUID()))
+        }
+        let withFolder = store.size(of: bill)
+        #expect(withFolder >= 100_000)
+        #expect(withFolder < 200_000)
+
+        try Data(count: 50_000).write(to: store.pdfURL(of: bill))
+        try Data(count: 1_000_000).write(to: store.pdfURL(of: letter))
+        #expect(store.size(of: bill) >= withFolder + 50_000)
+        #expect(store.size(of: bill) < withFolder + 1_000_000)
+        #expect(store.size(of: [bill, letter]) == store.size(of: bill) + store.size(of: letter))
+    }
+
     @Test func picksAnAvailableName() throws {
         let scans = [Scan(name: "Invoice")]
         try Data().write(to: root.appending(path: "Documents/Receipt.pdf"))

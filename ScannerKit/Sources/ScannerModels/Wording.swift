@@ -157,9 +157,9 @@ extension Collection<RememberedValue> {
 }
 
 extension Scan {
-    /// Under the scan's name on Home: "Shared yesterday · 1 page", "Archiving… · 1 page", "Not sent · now · 3 pages".
-    public var status: String {
-        let pages = (pages.count + pending.count).counted("page")
+    /// Under the scan's name on Home: "Shared yesterday · 1 page · 120 KB", "Archiving… · 1 page", "Not sent · now · 3 pages"; the size once measured.
+    public func status(size: Int? = nil) -> String {
+        let pages = [(pages.count + pending.count).counted("page"), size?.fileSize].compactMap(\.self).joined(separator: " · ")
         switch archiving?.state {
         case .uploading: return "Archiving… · \(pages)"
         case .waiting: return "Waiting for Paperless · \(pages)"
@@ -172,6 +172,15 @@ extension Scan {
 
     private static func relative(_ date: Date) -> String {
         date.timeIntervalSinceNow > -60 ? "now" : date.formatted(.relative(presentation: .named))
+    }
+}
+
+extension AppModel {
+    /// Under the scans on Home: "3 scans · 4.5 MB", the size of the scans measured so far.
+    public var scansSummary: String {
+        let count = scans.count.counted("scan")
+        let measured = scans.compactMap { sizes[$0.id] }
+        return measured.isEmpty ? count : "\(count) · \(measured.reduce(0, +).fileSize)"
     }
 }
 

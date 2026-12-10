@@ -83,7 +83,7 @@ struct HomeView: View {
             }
             Section {
                 ForEach(app.scans) { scan in
-                    ScanRow(scan: scan, store: app.store, owner: app.settings.value.hasSeveralOwners ? app.settings.value.owner(scan.owner?.id) : nil) { app.open(scan.id) }
+                    ScanRow(scan: scan, size: app.sizes[scan.id], store: app.store, owner: app.settings.value.hasSeveralOwners ? app.settings.value.owner(scan.owner?.id) : nil) { app.open(scan.id) }
                         .swipeActions(edge: .leading, allowsFullSwipe: true) {
                             ForEach(app.swipeActions(for: scan), id: \.self) { action in
                                 Button(action.title, systemImage: action.method.systemImage) { send(action.method, [scan.id]) }
@@ -95,11 +95,15 @@ struct HomeView: View {
                         }
                 }
             } footer: {
-                Text("Sent scans leave this iPhone after 24 hours.")
-                    .frame(maxWidth: .infinity)
+                VStack(spacing: 4) {
+                    Text(app.scansSummary)
+                    Text("Sent scans leave this iPhone after 24 hours.")
+                }
+                .frame(maxWidth: .infinity)
             }
         }
         .contentMargins(.top, 0, for: .scrollContent)
+        .task(id: MeasuredScans(scans: app.scans, path: app.path)) { await app.measureScans() }
         .refreshingPaperless(if: app.hasConnectedOwner) { [app] in await app.readPaperless() }
     }
 
@@ -122,6 +126,12 @@ struct HomeView: View {
         self.shared = nil
         app.didSend(shared, by: .share)
     }
+}
+
+/// What changes the space the scans take: the scans, and the PDF made in Review once it is closed.
+private struct MeasuredScans: Equatable {
+    let scans: [Scan]
+    let path: [UUID]
 }
 
 /// The scans in the share sheet, kept while it is open.
@@ -179,6 +189,7 @@ private struct NotSentCard: View {
 /// Opens the scan in Review.
 private struct ScanRow: View {
     let scan: Scan
+    let size: Int?
     let store: ScanStore
     /// Shown only when there are several owners.
     let owner: Owner?
@@ -211,18 +222,18 @@ private struct ScanRow: View {
         if let archiving = scan.archiving {
             HStack(spacing: 4) {
                 Image(systemName: archiving.isInProgress ? "arrow.up.circle" : "exclamationmark.triangle.fill")
-                Text(scan.status)
+                Text(scan.status(size: size))
             }
             .foregroundStyle(archiving.isInProgress ? AnyShapeStyle(.tint) : AnyShapeStyle(Color(.warning)))
             .lineLimitUnlessAccessibilitySize(1)
         } else if scan.sent != nil {
             HStack(spacing: 4) {
                 Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
-                Text(scan.status).foregroundStyle(.secondary)
+                Text(scan.status(size: size)).foregroundStyle(.secondary)
             }
             .lineLimitUnlessAccessibilitySize(1)
         } else {
-            Text(scan.status).foregroundStyle(Color(.warning)).lineLimitUnlessAccessibilitySize(1)
+            Text(scan.status(size: size)).foregroundStyle(Color(.warning)).lineLimitUnlessAccessibilitySize(1)
         }
     }
 }

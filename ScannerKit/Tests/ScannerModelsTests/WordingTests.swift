@@ -93,12 +93,14 @@ struct WordingTests {
     @Test func saysWhereEachScanIsOnHome() {
         var scan = Scan(name: "bill", title: "Water bill")
         scan.pages = [ScanPage(quad: nil, analysis: .sample)]
-        #expect(scan.status == "Not sent · now · 1 page")
+        #expect(scan.status() == "Not sent · now · 1 page")
+        #expect(scan.status(size: 120_000) == "Not sent · now · 1 page · \(ByteCountFormatter.string(fromByteCount: 120_000, countStyle: .file))")
         scan.sent = Sent(date: Date(), method: .share)
-        #expect(scan.status == "Shared now · 1 page")
+        #expect(scan.status() == "Shared now · 1 page")
+        #expect(scan.status(size: 120_000) == "Shared now · 1 page · \(ByteCountFormatter.string(fromByteCount: 120_000, countStyle: .file))")
         scan.sent = Sent(date: Date().addingTimeInterval(-3 * 86400), method: .share)
-        #expect(scan.status.hasPrefix("Shared "))
-        #expect(!scan.status.contains("now"))
+        #expect(scan.status().hasPrefix("Shared "))
+        #expect(!scan.status().contains("now"))
     }
 
     @MainActor

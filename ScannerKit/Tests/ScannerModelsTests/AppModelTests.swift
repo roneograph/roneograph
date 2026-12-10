@@ -481,6 +481,26 @@ struct AppModelTests {
         #expect(app.model(for: first.id) == nil)
     }
 
+    @Test func measuresTheSpaceEachScanTakesAndTheirTotal() async throws {
+        let fixture = try Fixture()
+        let app = AppModel(processor: fixture.processor, settings: fixture.settings)
+        let bill = await fixture.capturedScan(in: app)
+        await bill.preparePDF()
+        let letter = await fixture.capturedScan(in: app)
+        #expect(app.sizes.isEmpty)
+        #expect(app.scansSummary == "2 scans")
+
+        await app.measureScans()
+        #expect(app.sizes == [bill.id: fixture.store.size(of: bill.scan), letter.id: fixture.store.size(of: letter.scan)])
+        #expect(app.sizes[bill.id]! > app.sizes[letter.id]!)
+        #expect(app.scansSummary == "2 scans · \((app.sizes[bill.id]! + app.sizes[letter.id]!).fileSize)")
+
+        app.delete(bill.id)
+        #expect(app.scansSummary == "1 scan · \(app.sizes[letter.id]!.fileSize)")
+        await app.measureScans()
+        #expect(app.sizes.keys.sorted() == [letter.id])
+    }
+
     @Test func deletesTheSentScansForGoodAndKeepsTheOthers() async throws {
         let fixture = try Fixture()
         let clock = TestClock()

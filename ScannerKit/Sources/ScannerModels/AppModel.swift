@@ -12,6 +12,8 @@ public final class AppModel {
     public private(set) var scans: [Scan] = []
     public private(set) var toast: String?
     public private(set) var isDeletingSentScans = false
+    /// The bytes each scan takes on this iPhone, its photos and its PDF, as last measured by `measureScans()`.
+    public private(set) var sizes: [UUID: Int] = [:]
     public let settings: SettingsStore
     /// Nil when Paperless cannot be used, as in most tests.
     public let archiver: Archiver?
@@ -268,6 +270,14 @@ public final class AppModel {
     /// Deletes the scans, then updates the list once.
     public func delete(_ ids: Set<UUID>) {
         delete(ids, keepingFiles: false)
+    }
+
+    /// Measures away from the main actor the space each listed scan takes.
+    public func measureScans() async {
+        let store = store, scans = scans
+        let sizes = await Task.detached { Dictionary(uniqueKeysWithValues: scans.map { ($0.id, store.size(of: $0)) }) }.value
+        guard !Task.isCancelled else { return }
+        self.sizes = sizes
     }
 
     /// The scans sent, which stay on this iPhone a day longer; not the ones on their way to Paperless.

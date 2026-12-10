@@ -130,10 +130,20 @@ public struct ScanStore: Sendable {
 
     /// The bytes the scans take on disk, their folders and their PDFs, with the kept folders of the scans that left the app.
     public func size(of scans: [Scan]) -> Int {
-        let files = (scans.map { directory(of: $0.id) } + [keptDirectory]).flatMap { directory in
-            FileManager.default.enumerator(at: directory, includingPropertiesForKeys: [.totalFileAllocatedSizeKey])?.compactMap { $0 as? URL } ?? []
-        } + scans.map(pdfURL)
-        return files.reduce(0) { $0 + ((try? $1.resourceValues(forKeys: [.totalFileAllocatedSizeKey]))?.totalFileAllocatedSize ?? 0) }
+        scans.reduce(0) { $0 + size(of: $1) } + Self.allocatedSize(of: files(in: keptDirectory))
+    }
+
+    /// The bytes the scan takes on disk: its folder and its PDF.
+    public func size(of scan: Scan) -> Int {
+        Self.allocatedSize(of: files(in: directory(of: scan.id)) + [pdfURL(of: scan)])
+    }
+
+    private func files(in directory: URL) -> [URL] {
+        FileManager.default.enumerator(at: directory, includingPropertiesForKeys: [.totalFileAllocatedSizeKey])?.compactMap { $0 as? URL } ?? []
+    }
+
+    private static func allocatedSize(of files: [URL]) -> Int {
+        files.reduce(0) { $0 + ((try? $1.resourceValues(forKeys: [.totalFileAllocatedSizeKey]))?.totalFileAllocatedSize ?? 0) }
     }
 
     /// Deletes every file of the page, a flat page left by an interrupted recrop too.
