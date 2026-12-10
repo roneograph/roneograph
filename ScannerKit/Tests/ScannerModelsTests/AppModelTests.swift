@@ -460,6 +460,37 @@ struct AppModelTests {
         #expect(app.model(for: first.id) == nil)
     }
 
+    @Test func deletesEveryScanForGood() async throws {
+        let fixture = try Fixture()
+        let clock = TestClock()
+        let app = AppModel(processor: fixture.processor, settings: fixture.settings, now: clock.now)
+        let gone = await fixture.capturedScan(in: app)
+        app.didSend([gone], by: .share)
+        clock.advance(hours: 25)
+        app.refresh()
+        let sent = await fixture.capturedScan(in: app)
+        app.didSend([sent], by: .share)
+        let notSent = await fixture.capturedScan(in: app)
+        await notSent.preparePDF()
+        var unopened = Scan(name: "Unopened")
+        unopened.pages = [ScanPage(quad: nil, analysis: .sample)]
+        try fixture.store.save(unopened)
+        app.refresh()
+        try #require(exists(fixture.store.keptDirectory.appending(path: gone.id.uuidString)))
+        #expect(fixture.store.size() > 0)
+
+        app.deleteAllScans()
+        await sent.waitUntilIdle()
+        await notSent.waitUntilIdle()
+        #expect(app.scans.isEmpty)
+        #expect(app.path.isEmpty)
+        #expect(fixture.store.all().isEmpty)
+        #expect(!exists(fixture.store.pdfURL(of: notSent.scan)))
+        #expect(!exists(fixture.store.keptDirectory.appending(path: gone.id.uuidString)))
+        #expect(!exists(fixture.store.keptDirectory.appending(path: sent.id.uuidString)))
+        #expect(fixture.store.size() == 0)
+    }
+
     @Test func openingAScanModelChangesNothingViewsObserve() throws {
         let fixture = try Fixture()
         var ids: [UUID] = []

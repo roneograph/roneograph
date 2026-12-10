@@ -5,6 +5,8 @@ import SwiftUI
 struct SettingsView: View {
     let app: AppModel
     @Bindable var settings: SettingsStore
+    @State private var scansSize: Int?
+    @State private var deletingScans = false
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -35,6 +37,28 @@ struct SettingsView: View {
                 }
 
                 Section {
+                    LabeledContent("Scans") {
+                        if let scansSize {
+                            Text(Int64(scansSize).formatted(.byteCount(style: .file)))
+                        } else {
+                            ProgressView()
+                        }
+                    }
+                    Button("Delete All Scans…", role: .destructive) { deletingScans = true }
+                        .disabled(scansSize == 0)
+                } header: {
+                    Text("Storage")
+                }
+                .confirmationDialog("Delete all scans?", isPresented: $deletingScans, titleVisibility: .visible) {
+                    Button("Delete All Scans", role: .destructive) {
+                        app.deleteAllScans()
+                        measureScans()
+                    }
+                } message: {
+                    Text(app.deleteAllScansWarning)
+                }
+
+                Section {
                     NavigationLink {
                         AboutView()
                     } label: {
@@ -56,6 +80,14 @@ struct SettingsView: View {
                     Button("Done", systemImage: "checkmark") { dismiss() }
                 }
             }
+            .task { measureScans() }
+        }
+    }
+
+    private func measureScans() {
+        let store = app.store
+        Task {
+            scansSize = await Task.detached { store.size() }.value
         }
     }
 }

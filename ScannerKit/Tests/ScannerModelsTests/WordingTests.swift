@@ -142,6 +142,19 @@ struct WordingTests {
         #expect(second.summary == "1 page · the PDF could not be made")
     }
 
+    @MainActor
+    @Test func warnsOfTheScansNeverSentBeforeDeletingThemAll() async throws {
+        let fixture = try Fixture()
+        let app = AppModel(processor: fixture.processor, settings: fixture.settings)
+        let sent = await fixture.capturedScan(in: app)
+        app.didSend([sent], by: .share)
+        #expect(app.deleteAllScansWarning == "Every scan is deleted from this iPhone with its photos and PDF, sent or not.")
+        _ = await fixture.capturedScan(in: app)
+        #expect(app.deleteAllScansWarning == "Every scan is deleted from this iPhone with its photos and PDF, sent or not. 1 scan was never sent: it is lost.")
+        _ = await fixture.capturedScan(in: app)
+        #expect(app.deleteAllScansWarning.hasSuffix(" 2 scans were never sent: they are lost."))
+    }
+
     @Test func namesPageLooks() {
         #expect(PageLook.allCases.map(\.title) == ["Gray", "Color"])
     }

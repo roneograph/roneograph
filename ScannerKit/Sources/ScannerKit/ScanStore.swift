@@ -128,6 +128,14 @@ public struct ScanStore: Sendable {
         }
     }
 
+    /// The bytes the scans take on disk: their folders, their PDFs and the kept folders.
+    public func size() -> Int {
+        let files = [scansDirectory, keptDirectory].flatMap { directory in
+            FileManager.default.enumerator(at: directory, includingPropertiesForKeys: [.totalFileAllocatedSizeKey])?.compactMap { $0 as? URL } ?? []
+        } + all().map(pdfURL)
+        return files.reduce(0) { $0 + ((try? $1.resourceValues(forKeys: [.totalFileAllocatedSizeKey]))?.totalFileAllocatedSize ?? 0) }
+    }
+
     /// Deletes every file of the page, a flat page left by an interrupted recrop too.
     public func deletePageFiles(scanID: UUID, pageID: UUID) {
         let files = (try? FileManager.default.contentsOfDirectory(at: directory(of: scanID), includingPropertiesForKeys: nil)) ?? []

@@ -261,6 +261,12 @@ public final class AppModel {
         delete(ids, keepingFiles: false)
     }
 
+    /// Deletes every scan, sent or not, with its photos and PDF, and the folders of the scans that already left the app.
+    public func deleteAllScans() {
+        delete(Set(scans.map(\.id)))
+        store.deleteKeptScans(before: .distantFuture)
+    }
+
     private func delete(_ ids: Set<UUID>, keepingFiles: Bool) {
         guard !ids.isEmpty else { return }
         for scan in scans where ids.contains(scan.id) && scan.archiving?.isInProgress == true {
