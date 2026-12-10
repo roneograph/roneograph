@@ -85,23 +85,26 @@ final class ScanStoreTests {
         FileManager.default.fileExists(atPath: url.path(percentEncoded: false))
     }
 
-    @Test func sizesTheFoldersThePDFsAndTheKeptFoldersOfTheScansOnly() throws {
-        #expect(store.size() == 0)
-        let scan = Scan(name: "Bill")
-        try store.save(scan)
-        try Data(count: 100_000).write(to: store.photoURL(scanID: scan.id, pageID: UUID()))
-        let withFolder = store.size()
+    @Test func sizesTheFoldersAndPDFsOfTheScansGivenAndTheKeptFolders() throws {
+        let sent = Scan(name: "Bill"), notSent = Scan(name: "Letter")
+        #expect(store.size(of: [sent]) == 0)
+        for scan in [sent, notSent] {
+            try store.save(scan)
+            try Data(count: 100_000).write(to: store.photoURL(scanID: scan.id, pageID: UUID()))
+        }
+        let withFolder = store.size(of: [sent])
         #expect(withFolder >= 100_000)
+        #expect(withFolder < 200_000)
 
-        try Data(count: 50_000).write(to: store.pdfURL(of: scan))
+        try Data(count: 50_000).write(to: store.pdfURL(of: sent))
         try Data(count: 1_000_000).write(to: root.appending(path: "Documents/Other.pdf"))
-        let withPDF = store.size()
+        let withPDF = store.size(of: [sent])
         #expect(withPDF >= withFolder + 50_000)
         #expect(withPDF < withFolder + 1_000_000)
 
-        store.keep(scan, at: Date())
-        #expect(store.size() >= withFolder)
-        #expect(store.size() < withPDF)
+        store.keep(sent, at: Date())
+        #expect(store.size(of: []) >= withFolder)
+        #expect(store.size(of: []) < withPDF)
     }
 
     @Test func picksAnAvailableName() throws {

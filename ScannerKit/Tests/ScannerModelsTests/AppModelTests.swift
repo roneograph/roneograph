@@ -481,7 +481,7 @@ struct AppModelTests {
         #expect(app.model(for: first.id) == nil)
     }
 
-    @Test func deletesEveryScanForGood() async throws {
+    @Test func deletesTheSentScansForGoodAndKeepsTheOthers() async throws {
         let fixture = try Fixture()
         let clock = TestClock()
         let app = AppModel(processor: fixture.processor, settings: fixture.settings, now: clock.now)
@@ -490,26 +490,41 @@ struct AppModelTests {
         clock.advance(hours: 25)
         app.refresh()
         let sent = await fixture.capturedScan(in: app)
+        await sent.preparePDF()
         app.didSend([sent], by: .share)
         let notSent = await fixture.capturedScan(in: app)
         await notSent.preparePDF()
         var unopened = Scan(name: "Unopened")
         unopened.pages = [ScanPage(quad: nil, analysis: .sample)]
+        unopened.sent = Sent(date: clock.now(), method: .paperless)
         try fixture.store.save(unopened)
+        var uploading = Scan(name: "Uploading")
+        uploading.pages = [ScanPage(quad: nil, analysis: .sample)]
+        uploading.sent = Sent(date: clock.now(), method: .paperless)
+        uploading.archiving = Archiving()
+        try fixture.store.save(uploading)
         app.refresh()
         try #require(exists(fixture.store.keptDirectory.appending(path: gone.id.uuidString)))
-        #expect(fixture.store.size() > 0)
+        #expect(Set(app.sentScans.map(\.id)) == [sent.id, unopened.id])
+        #expect(fixture.store.size(of: app.sentScans) > 0)
 
-        app.deleteAllScans()
-        await sent.waitUntilIdle()
-        await notSent.waitUntilIdle()
-        #expect(app.scans.isEmpty)
-        #expect(app.path.isEmpty)
-        #expect(fixture.store.all().isEmpty)
-        #expect(!exists(fixture.store.pdfURL(of: notSent.scan)))
+        let deleting = Task { await app.deleteSentScans() }
+        await Task.yield()
+        #expect(app.isDeletingSentScans)
+        #expect(Set(app.scans.map(\.id)) == [notSent.id, uploading.id])
+        app.refresh()
+        #expect(Set(app.scans.map(\.id)) == [notSent.id, uploading.id])
+
+        await deleting.value
+        #expect(!app.isDeletingSentScans)
+        #expect(Set(fixture.store.all().map(\.id)) == [notSent.id, uploading.id])
+        #expect(exists(fixture.store.pdfURL(of: notSent.scan)))
+        #expect(!exists(fixture.store.pdfURL(of: sent.scan)))
+        #expect(!exists(fixture.store.directory(of: sent.id)))
         #expect(!exists(fixture.store.keptDirectory.appending(path: gone.id.uuidString)))
         #expect(!exists(fixture.store.keptDirectory.appending(path: sent.id.uuidString)))
-        #expect(fixture.store.size() == 0)
+        #expect(app.sentScans.isEmpty)
+        #expect(fixture.store.size(of: app.sentScans) == 0)
     }
 
     @Test func openingAScanModelChangesNothingViewsObserve() throws {

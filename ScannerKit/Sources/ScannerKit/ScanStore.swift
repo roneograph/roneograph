@@ -128,11 +128,11 @@ public struct ScanStore: Sendable {
         }
     }
 
-    /// The bytes the scans take on disk: their folders, their PDFs and the kept folders.
-    public func size() -> Int {
-        let files = [scansDirectory, keptDirectory].flatMap { directory in
+    /// The bytes the scans take on disk, their folders and their PDFs, with the kept folders of the scans that left the app.
+    public func size(of scans: [Scan]) -> Int {
+        let files = (scans.map { directory(of: $0.id) } + [keptDirectory]).flatMap { directory in
             FileManager.default.enumerator(at: directory, includingPropertiesForKeys: [.totalFileAllocatedSizeKey])?.compactMap { $0 as? URL } ?? []
-        } + all().map(pdfURL)
+        } + scans.map(pdfURL)
         return files.reduce(0) { $0 + ((try? $1.resourceValues(forKeys: [.totalFileAllocatedSizeKey]))?.totalFileAllocatedSize ?? 0) }
     }
 

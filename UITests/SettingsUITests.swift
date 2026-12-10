@@ -105,20 +105,12 @@ final class SettingsUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["The server cannot be reached."].waitForExistence(timeout: Roneograph.timeout))
     }
 
-    func testDeletesAllScans() throws {
+    func testKeepsTheScansNotSentWhenDeletingTheSentOnes() throws {
         let roneograph = Roneograph(photos: try pagePhotos(), screen: "home")
-        let app = roneograph.app
         roneograph.openSettings()
-        let deleteAll = app.buttons["Delete All Scans…"]
-        XCTAssertTrue(deleteAll.waitForExistence(timeout: Roneograph.timeout))
+        let app = roneograph.app
         app.swipeUp()
-        roneograph.tap(deleteAll)
-        let dialog = app.staticTexts["Every scan is deleted from this iPhone with its photos and PDF, sent or not. 1 scan was never sent: it is lost."]
-        XCTAssertTrue(dialog.waitForExistence(timeout: Roneograph.timeout), "The warning is not shown")
-        roneograph.tap(app.buttons["Delete All Scans"])
-        XCTAssertTrue(app.staticTexts["Scans, Zero kB"].waitForExistence(timeout: Roneograph.timeout), "The scans still take space")
-        XCTAssertFalse(deleteAll.isEnabled)
-        roneograph.tap(app.navigationBars["Settings"].buttons["Done"])
-        XCTAssertTrue(app.staticTexts["Archive your paperwork"].waitForExistence(timeout: Roneograph.timeout), "Home still lists scans")
+        XCTAssertTrue(app.staticTexts["Sent Scans, Zero kB"].waitForExistence(timeout: Roneograph.timeout), "A scan not sent counts as sent")
+        XCTAssertFalse(app.buttons["Delete Sent Scans…"].isEnabled)
     }
 }

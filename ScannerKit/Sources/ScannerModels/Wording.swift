@@ -265,17 +265,6 @@ extension AppModel {
         ]
         return parts.compactMap(\.self).joined(separator: ", ")
     }
-
-    /// Before deleting every scan: what goes, and the scans never sent, whose only copy is on this iPhone.
-    public var deleteAllScansWarning: String {
-        let count = notSent.count
-        let lost = switch count {
-        case 0: ""
-        case 1: " 1 scan was never sent: it is lost."
-        default: " \(count) scans were never sent: they are lost."
-        }
-        return "Every scan is deleted from this iPhone with its photos and PDF, sent or not.\(lost)"
-    }
 }
 
 extension RowAction {

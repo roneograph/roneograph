@@ -715,6 +715,15 @@ public final class ScanModel: Identifiable {
         }
     }
 
+    /// Deletes the scan for good once the work queued before is done, its files away from the main actor.
+    func deleteFilesInBackground() async {
+        isDeleted = true
+        pdfBuild?.cancel()
+        await queue?.value
+        let store = store, scan = scan
+        await Task.detached { store.delete(scan) }.value
+    }
+
     public func dismissFailure() { failure = nil }
 
     /// Sets the issuer or the number as typed: trimmed, removed when blank.

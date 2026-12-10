@@ -5,8 +5,8 @@ import SwiftUI
 struct SettingsView: View {
     let app: AppModel
     @Bindable var settings: SettingsStore
-    @State private var scansSize: Int?
-    @State private var deletingScans = false
+    @State private var sentScansSize: Int?
+    @State private var confirmingDeletion = false
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -37,25 +37,31 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    LabeledContent("Scans") {
-                        if let scansSize {
-                            Text(Int64(scansSize).formatted(.byteCount(style: .file)))
+                    LabeledContent("Sent Scans") {
+                        if let sentScansSize, !app.isDeletingSentScans {
+                            Text(Int64(sentScansSize).formatted(.byteCount(style: .file)))
                         } else {
                             ProgressView()
                         }
                     }
-                    Button("Delete All Scans…", role: .destructive) { deletingScans = true }
-                        .disabled(scansSize == 0)
+                    if app.isDeletingSentScans {
+                        LabeledContent("Deleting Sent Scans…") { ProgressView() }
+                            .foregroundStyle(.secondary)
+                    } else {
+                        Button("Delete Sent Scans…", role: .destructive) { confirmingDeletion = true }
+                            .disabled(sentScansSize == 0)
+                    }
                 } header: {
                     Text("Storage")
+                } footer: {
+                    Text("Sent scans leave this iPhone a day after they were sent; scans not sent yet stay until you delete them.")
                 }
-                .confirmationDialog("Delete all scans?", isPresented: $deletingScans, titleVisibility: .visible) {
-                    Button("Delete All Scans", role: .destructive) {
-                        app.deleteAllScans()
-                        measureScans()
+                .confirmationDialog("Delete the sent scans?", isPresented: $confirmingDeletion, titleVisibility: .visible) {
+                    Button("Delete Sent Scans", role: .destructive) {
+                        Task { await app.deleteSentScans() }
                     }
                 } message: {
-                    Text(app.deleteAllScansWarning)
+                    Text("Their photos and PDFs are deleted from this iPhone now, instead of a day after they were sent.")
                 }
 
                 Section {
@@ -80,14 +86,13 @@ struct SettingsView: View {
                     Button("Done", systemImage: "checkmark") { dismiss() }
                 }
             }
-            .task { measureScans() }
+            .task(id: app.isDeletingSentScans) { await measureSentScans() }
         }
     }
 
-    private func measureScans() {
-        let store = app.store
-        Task {
-            scansSize = await Task.detached { store.size() }.value
-        }
+    private func measureSentScans() async {
+        guard !app.isDeletingSentScans else { return }
+        let store = app.store, scans = app.sentScans
+        sentScansSize = await Task.detached { store.size(of: scans) }.value
     }
 }

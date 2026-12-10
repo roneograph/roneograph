@@ -11,6 +11,7 @@ public final class AppModel {
     public var showingSettings = false
     public private(set) var scans: [Scan] = []
     public private(set) var toast: String?
+    public private(set) var isDeletingSentScans = false
     public let settings: SettingsStore
     /// Nil when Paperless cannot be used, as in most tests.
     public let archiver: Archiver?
@@ -18,6 +19,8 @@ public final class AppModel {
     let now: @Sendable () -> Date
     @ObservationIgnored private var models: [UUID: ScanModel] = [:]
     @ObservationIgnored private var toastTask: Task<Void, Never>?
+    /// The scans whose files are being deleted, which a refresh must not list again.
+    @ObservationIgnored private var deleting: Set<UUID> = []
     /// The last reading of the Paperless correspondents and document types, as the app became active or an owner was connected.
     @ObservationIgnored public private(set) var readingPaperless: Task<Void, Never>?
     public init(processor: ScanProcessor, settings: SettingsStore, archiver: Archiver? = nil, now: @escaping @Sendable () -> Date = Date.init) {
@@ -102,7 +105,7 @@ public final class AppModel {
     }
 
     private func reload() {
-        scans = store.all()
+        scans = store.all().filter { !deleting.contains($0.id) }
     }
 
     /// Puts a saved scan in the list, newest first.
@@ -267,10 +270,30 @@ public final class AppModel {
         delete(ids, keepingFiles: false)
     }
 
-    /// Deletes every scan, sent or not, with its photos and PDF, and the folders of the scans that already left the app.
-    public func deleteAllScans() {
-        delete(Set(scans.map(\.id)))
-        store.deleteKeptScans(before: .distantFuture)
+    /// The scans sent, which stay on this iPhone a day longer; not the ones on their way to Paperless.
+    public var sentScans: [Scan] {
+        scans.filter { $0.sent != nil && $0.archiving?.isInProgress != true }
+    }
+
+    /// Deletes for good the sent scans, with their photos and PDF, and the folders of the scans that already left the app; the scans not sent yet stay.
+    /// The scans leave the list at once; their files are deleted away from the main actor.
+    public func deleteSentScans() async {
+        guard !isDeletingSentScans else { return }
+        isDeletingSentScans = true
+        let sent = sentScans
+        let ids = Set(sent.map(\.id))
+        deleting.formUnion(ids)
+        let opened = ids.compactMap { models.removeValue(forKey: $0) }
+        scans.removeAll { ids.contains($0.id) }
+        path.removeAll(where: ids.contains)
+        for model in opened { await model.deleteFilesInBackground() }
+        let store = store, unopened = sent.filter { scan in !opened.contains { $0.id == scan.id } }
+        await Task.detached {
+            for scan in unopened { store.delete(scan) }
+            store.deleteKeptScans(before: .distantFuture)
+        }.value
+        deleting.subtract(ids)
+        isDeletingSentScans = false
     }
 
     private func delete(_ ids: Set<UUID>, keepingFiles: Bool) {
