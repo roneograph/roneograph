@@ -62,6 +62,7 @@ Sending:
 ## Requirements
 
 - Xcode 26 and [XcodeGen](https://github.com/yonaskolb/XcodeGen)
+- [pymobiledevice3](https://github.com/doronz88/pymobiledevice3) (`pip install pymobiledevice3`) to install on an iPhone and pull its scans
 - An iPhone with iOS 26
 
 ## Development
@@ -72,11 +73,13 @@ Put your Apple development team in `local.mk`:
 RONEOGRAPH_DEVELOPMENT_TEAM = ABCDE12345
 ```
 
+`local.mk` also takes `PYTHON`, the Python that has pymobiledevice3 (`python3` by default), and `XCODEBUILD_AUTH`, xcodebuild's `-authenticationKeyPath`, `-authenticationKeyID` and `-authenticationKeyIssuerID` options to sign with an App Store Connect API key instead of the Xcode account, for instance over SSH.
+
 Then:
 
 - `make test`: runs the ScannerKit tests on the Mac and builds the app
 - `make ui-test`: runs the UI tests on an iOS simulator (`SIMULATOR=<name>` to pick one, iPhone 18 Pro Max by default)
-- `make install`: builds and installs the app on the first paired iPhone (`IPHONE=<name>` to pick one)
+- `make install`: builds and installs the app on the iPhone, plugged in or on the same Wi-Fi (`IPHONE=<UDID>` to pick one)
 - `make scans-pull`: copies the scans from the iPhone to `build/scans`, the ones that left the app in the last 7 days too, to tune detection and the page cleanup on real pages
 - `make app-icon-preview`: renders the app icon in every appearance to `build/app-icon`
 

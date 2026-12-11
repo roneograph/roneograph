@@ -4,6 +4,8 @@ export DEVELOPER_DIR := /Applications/Xcode.app/Contents/Developer
 RONEOGRAPH_DEVELOPMENT_TEAM ?=
 RONEOGRAPH_BUNDLE_ID ?= org.roneograph.app
 IPHONE ?=
+PYTHON ?= python3
+XCODEBUILD_AUTH ?=
 SIMULATOR ?= iPhone 18 Pro Max
 PROJECT := Roneograph.xcodeproj
 DEVICE_BUILD := build/device
@@ -33,10 +35,10 @@ ui-test: project
 		-derivedDataPath $(UI_TEST_BUILD) -parallel-testing-enabled NO test
 
 install: project
-	sh tools/ios-install.sh $(PROJECT) $(DEVICE_BUILD) "$(IPHONE)"
+	sh tools/ios-install.sh $(PROJECT) $(DEVICE_BUILD) "$(PYTHON)" "$(IPHONE)" $(XCODEBUILD_AUTH)
 
 scans-pull:
-	sh tools/scans-pull.sh "$(RONEOGRAPH_BUNDLE_ID)" "$(SCANS_DIR)" "$(IPHONE)"
+	"$(PYTHON)" tools/scans-pull.py "$(RONEOGRAPH_BUNDLE_ID)" "$(SCANS_DIR)" "$(IPHONE)"
 
 app-icon-preview:
 	mkdir -p $(ICON_PREVIEW)
