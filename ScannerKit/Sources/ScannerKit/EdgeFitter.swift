@@ -18,12 +18,15 @@ struct EdgeFitter {
     private let inside = 4
     /// Wider than `inside`, so a thin printed line near the margin, with paper behind it, does not count as the paper's edge.
     private let outside = 12
+    /// Up to there the background must stay darker than the paper too, so a logo or a bold line on the paper does not count as its edge.
+    private let farOutside = 30
     private let minimumStep: Float = 0.06
     private let inlierDistance = 1.5
     private let minimumInliers = 0.6
     /// One end of the side found must stay this close to the detected side: a line far from both ends is another object.
     private let maximumEndDistance = 15.0
     private let curlDistance = 3.0
+    /// The longest run of points beyond the line, as a fraction of the side's samples, that does not count as a curl.
     private let maximumCurl = 0.05
     /// The part of a side, at each end, where a slightly curled corner is ignored.
     private let cornerZone = 0.1
@@ -65,17 +68,19 @@ struct EdgeFitter {
         var normal = Point(-line.direction.y, line.direction.x)
         if dot(normal, outward) < 0 { normal = -normal }
         guard min(abs(dot(a - line.point, normal)), abs(dot(b - line.point, normal))) <= maximumEndDistance else { return nil }
-        let curled = points.filter { p in
+        var curl = 0, run = 0
+        for p in points {
             let along = dot(p - a, side) / (length * length)
-            return along > cornerZone && along < 1 - cornerZone && dot(p - line.point, normal) > curlDistance
-        }.count
-        return Double(curled) <= maximumCurl * Double(samples) ? line : nil
+            run = along > cornerZone && along < 1 - cornerZone && dot(p - line.point, normal) > curlDistance ? run + 1 : 0
+            curl = max(curl, run)
+        }
+        return Double(curl) <= maximumCurl * Double(samples) ? line : nil
     }
 
     /// Across the side every `spacing` pixels, the drop from paper to background nearest to the side.
     private func edgePoints(from a: Point, along direction: Point, length: Double, outward: Point) -> (points: [Point], samples: Int) {
         let reach = band * Double(max(width, height))
-        let offsets = Array(stride(from: -reach - Double(inside), to: reach + Double(outside) + 2, by: 1))
+        let offsets = Array(stride(from: -reach - Double(inside), to: reach + Double(farOutside) + 2, by: 1))
         var points: [Point] = []
         var samples = 0
         var prefix = [Float](repeating: 0, count: offsets.count + 1)
@@ -85,9 +90,12 @@ struct EdgeFitter {
             for (i, offset) in offsets.enumerated() {
                 prefix[i + 1] = prefix[i] + sample(base + outward * offset)
             }
-            let candidates = Array(inside..<(offsets.count - outside - 1))
+            let candidates = Array(inside..<(offsets.count - farOutside - 1))
             let steps = candidates.map { i in
-                (prefix[i] - prefix[i - inside]) / Float(inside) - (prefix[i + 1 + outside] - prefix[i + 1]) / Float(outside)
+                let paper = (prefix[i] - prefix[i - inside]) / Float(inside)
+                let near = (prefix[i + 1 + outside] - prefix[i + 1]) / Float(outside)
+                let far = (prefix[i + 1 + farOutside] - prefix[i + 1 + outside]) / Float(farOutside - outside)
+                return paper - far >= minimumStep ? paper - near : 0
             }
             var nearest: Double?
             for (k, i) in candidates.enumerated() where steps[k] >= minimumStep

@@ -15,6 +15,25 @@ struct EdgeFitterTests {
         #expect(fitted.maxCornerDistance(to: quad(sheet)) < 2 / CGFloat(height))
     }
 
+    @Test func takesNoPrintedLineNearATornCornerForTheEdge() {
+        let torn = photo { x, y in
+            guard self.inSheet(x, y), (x - 200) / 200 + (y - 200) / 90 >= 1 else { return false }
+            return !(x >= 420 && x <= 600 && y >= 248 && y <= 251)
+        }
+        let detected = quad([CGPoint(x: 200, y: 290), sheet[1], sheet[2], sheet[3]])
+        let fitted = EdgeFitter(luminance: torn, width: width, height: height).fit(detected)
+        #expect(fitted.maxCornerDistance(to: quad(sheet)) < 2 / CGFloat(height))
+    }
+
+    @Test func takesARaggedEdgeForStraight() {
+        let ragged = photo { x, y in
+            self.inSheet(x, y) || (x >= 195 && x < 200 && y >= 200 && y <= 1400 && Int(y) % 20 < 4)
+        }
+        let detected = quad([CGPoint(x: 212, y: 191), sheet[1], sheet[2], CGPoint(x: 193, y: 1410)])
+        let fitted = EdgeFitter(luminance: ragged, width: width, height: height).fit(detected)
+        #expect(fitted.maxCornerDistance(to: quad(sheet)) < 2 / CGFloat(height))
+    }
+
     @Test func putsCornersPlacedRoughlyOnThePaperEdges() {
         let detected = quad([CGPoint(x: 212, y: 191), CGPoint(x: 990, y: 209), CGPoint(x: 1011, y: 1392), CGPoint(x: 193, y: 1410)])
         let fitted = EdgeFitter(luminance: photo(), width: width, height: height).fit(detected)
