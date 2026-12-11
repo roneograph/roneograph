@@ -12,9 +12,10 @@ public struct PageExtractor: Sendable {
         self.context = context
     }
 
-    /// Detects a page in an upright image.
+    /// Detects a page in an upright image, its corners where the edges of its paper meet.
     public func detect(in image: CIImage) async -> Quad? {
-        await detect(with: ImageRequestHandler(image))
+        guard let quad = await detect(with: ImageRequestHandler(image)) else { return nil }
+        return edgeFitter(for: image).fit(quad)
     }
 
     /// Detects a page in a camera frame; the quad is relative to the frame once rotated by `orientation`.
@@ -62,6 +63,15 @@ public struct PageExtractor: Sendable {
 
     public func jpegData(of image: CIImage, quality: Double) -> Data? {
         context.jpegRepresentation(of: image, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!, options: [kCGImageDestinationLossyCompressionQuality as CIImageRepresentationOption: quality])
+    }
+
+    private func edgeFitter(for image: CIImage) -> EdgeFitter {
+        let small = image.scaledKeepingEdges(by: image.scale(toLongSide: EdgeFitter.longSide))
+        let width = max(1, Int(small.extent.width)), height = max(1, Int(small.extent.height))
+        var pixels = [UInt8](repeating: 0, count: width * height)
+        let bounds = CGRect(x: small.extent.minX, y: small.extent.minY, width: CGFloat(width), height: CGFloat(height))
+        context.render(small, toBitmap: &pixels, rowBytes: width, bounds: bounds, format: .L8, colorSpace: CGColorSpaceCreateDeviceGray())
+        return EdgeFitter(luminance: pixels.map { Float($0) / 255 }, width: width, height: height)
     }
 
     private func detect(with handler: ImageRequestHandler) async -> Quad? {

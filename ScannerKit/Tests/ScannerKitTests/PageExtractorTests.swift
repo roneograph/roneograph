@@ -12,7 +12,13 @@ struct PageExtractorTests {
     @Test func findsATiltedPage() async throws {
         let photo = SyntheticPhoto.render(page: tilted)
         let quad = try #require(await extractor.detect(in: photo))
-        #expect(quad.maxCornerDistance(to: tilted) < 0.02)
+        #expect(quad.maxCornerDistance(to: tilted) < 0.003)
+    }
+
+    @Test func findsTheCornerATornPageWouldHave() async throws {
+        let photo = SyntheticPhoto.render(page: tilted, tornCorner: 0.07)
+        let quad = try #require(await extractor.detect(in: photo))
+        #expect(quad.maxCornerDistance(to: tilted) < 0.003)
     }
 
     @Test func findsATiltedPageInALandscapeCameraFrame() async throws {

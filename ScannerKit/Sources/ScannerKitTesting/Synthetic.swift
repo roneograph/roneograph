@@ -8,8 +8,8 @@ import ScannerKit
 public enum SyntheticPhoto {
     public static let size = CGSize(width: 1200, height: 1600)
 
-    /// Without `lines`, the page is blank.
-    public static func render(page: Quad?, contentAtTop: Bool = true, paper: CGFloat = 0.97, lines: Int = 14) -> CIImage {
+    /// Without `lines`, the page is blank; `tornCorner` cuts off its top left corner, that fraction of each edge.
+    public static func render(page: Quad?, contentAtTop: Bool = true, paper: CGFloat = 0.97, lines: Int = 14, tornCorner: CGFloat = 0) -> CIImage {
         let context = CGContext(data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
         context.translateBy(x: 0, y: size.height)
         context.scaleBy(x: 1, y: -1)
@@ -19,7 +19,10 @@ public enum SyntheticPhoto {
         if let page {
             let corners = page.corners.map { CGPoint(x: $0.x * size.width, y: $0.y * size.height) }
             context.setFillColor(red: paper, green: paper, blue: paper * 0.97, alpha: 1)
-            context.addLines(between: corners)
+            func along(_ from: CGPoint, _ to: CGPoint) -> CGPoint {
+                CGPoint(x: from.x + (to.x - from.x) * tornCorner, y: from.y + (to.y - from.y) * tornCorner)
+            }
+            context.addLines(between: [along(corners[0], corners[1])] + corners[1...] + [along(corners[0], corners[3])])
             context.closePath()
             context.fillPath()
 
