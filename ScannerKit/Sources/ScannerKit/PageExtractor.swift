@@ -18,9 +18,10 @@ public struct PageExtractor: Sendable {
         return edgeFitter(for: image).fit(quad)
     }
 
-    /// Detects a page in a camera frame; the quad is relative to the frame once rotated by `orientation`.
+    /// Detects a page in a camera frame, as in an upright image; the quad is relative to the frame once rotated by `orientation`.
     public func detect(in pixelBuffer: CVPixelBuffer, orientation: CGImagePropertyOrientation) async -> Quad? {
-        await detect(with: ImageRequestHandler(pixelBuffer, orientation: orientation))
+        guard let quad = await detect(with: ImageRequestHandler(pixelBuffer, orientation: orientation)) else { return nil }
+        return edgeFitter(for: CIImage(cvPixelBuffer: pixelBuffer).oriented(orientation)).fit(quad)
     }
 
     /// Removes the perspective: the four corners become the corners of the output image, whose origin is zero.

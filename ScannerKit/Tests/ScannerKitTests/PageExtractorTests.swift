@@ -22,14 +22,13 @@ struct PageExtractorTests {
     }
 
     @Test func findsATiltedPageInALandscapeCameraFrame() async throws {
-        let landscape = SyntheticPhoto.render(page: tilted).oriented(.left)
-        let sensor = landscape.transformed(by: CGAffineTransform(translationX: -landscape.extent.minX, y: -landscape.extent.minY))
-        var buffer: CVPixelBuffer?
-        CVPixelBufferCreate(nil, Int(sensor.extent.width), Int(sensor.extent.height), kCVPixelFormatType_32BGRA, nil, &buffer)
-        let frame = try #require(buffer)
-        CIContext().render(sensor, to: frame)
-        let quad = try #require(await extractor.detect(in: frame, orientation: .right))
-        #expect(quad.maxCornerDistance(to: tilted) < 0.02)
+        let quad = try #require(await extractor.detect(in: try cameraFrame(of: SyntheticPhoto.render(page: tilted)), orientation: .right))
+        #expect(quad.maxCornerDistance(to: tilted) < 0.003)
+    }
+
+    @Test func findsTheCornerATornPageWouldHaveInACameraFrame() async throws {
+        let quad = try #require(await extractor.detect(in: try cameraFrame(of: SyntheticPhoto.render(page: tilted, tornCorner: 0.07)), orientation: .right))
+        #expect(quad.maxCornerDistance(to: tilted) < 0.003)
     }
 
     @Test func findsNothingWithoutAPage() async {
@@ -75,5 +74,16 @@ struct PageExtractorTests {
         #expect(trigger.update(quad: tilted, signature: reference, at: 0.5) == .capture(tilted))
         #expect(trigger.update(quad: tilted, signature: extractor.signature(of: darker, quad: tilted), at: 0.6) == .waitingForNextPage)
         #expect(trigger.update(quad: tilted, signature: extractor.signature(of: other, quad: tilted), at: 0.7) == .steadying(progress: 0))
+    }
+
+    /// The frame the sensor gives for an upright photo: landscape, turned upright by `.right`.
+    private func cameraFrame(of photo: CIImage) throws -> CVPixelBuffer {
+        let landscape = photo.oriented(.left)
+        let sensor = landscape.transformed(by: CGAffineTransform(translationX: -landscape.extent.minX, y: -landscape.extent.minY))
+        var buffer: CVPixelBuffer?
+        CVPixelBufferCreate(nil, Int(sensor.extent.width), Int(sensor.extent.height), kCVPixelFormatType_32BGRA, nil, &buffer)
+        let frame = try #require(buffer)
+        CIContext().render(sensor, to: frame)
+        return frame
     }
 }
