@@ -157,7 +157,7 @@ extension Collection<RememberedValue> {
 }
 
 extension Scan {
-    /// Under the scan's name on Home: "Shared yesterday · 1 page · 120 KB", "Archiving… · 1 page", "Not sent · now · 3 pages"; the size once measured.
+    /// Under the scan's name on Home: "Shared yesterday · 1 page · 120 KB", "Archiving… · 1 page", "Not sent · now · 3 pages"; the size of its PDF once measured.
     public func status(size: Int? = nil) -> String {
         let pages = [(pages.count + pending.count).counted("page"), size?.fileSize].compactMap(\.self).joined(separator: " · ")
         switch archiving?.state {
@@ -176,11 +176,15 @@ extension Scan {
 }
 
 extension AppModel {
-    /// Under the scans on Home: "3 scans · 4.5 MB", the size of the scans measured so far.
+    /// Under the scans on Home: "3 scans · 420 KB of PDFs · 12 MB in all", the sizes measured so far, without PDFs before any is made,
+    /// the photos and the kept folders of the scans that left the app in all.
     public var scansSummary: String {
-        let count = scans.count.counted("scan")
         let measured = scans.compactMap { sizes[$0.id] }
-        return measured.isEmpty ? count : "\(count) · \(measured.reduce(0, +).fileSize)"
+        guard !measured.isEmpty else { return scans.count.counted("scan") }
+        let pdfs = measured.compactMap(\.pdf)
+        let total = measured.map(\.total).reduce(0, +) + keptSize
+        return [scans.count.counted("scan"), pdfs.isEmpty ? nil : "\(pdfs.reduce(0, +).fileSize) of PDFs", "\(total.fileSize) in all"]
+            .compactMap(\.self).joined(separator: " · ")
     }
 }
 

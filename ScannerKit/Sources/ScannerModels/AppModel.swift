@@ -2,6 +2,12 @@ import Foundation
 import Observation
 import ScannerKit
 
+/// The bytes of a scan's PDF, nil before it is made, and of everything it keeps on this iPhone, its photos and its PDF.
+public struct ScanSize: Equatable, Sendable {
+    public let pdf: Int?
+    public let total: Int
+}
+
 @MainActor @Observable
 public final class AppModel {
     /// Scans pushed on Home; only ever one, the scan under review.
@@ -12,8 +18,10 @@ public final class AppModel {
     public private(set) var scans: [Scan] = []
     public private(set) var toast: String?
     public private(set) var isDeletingSentScans = false
-    /// The bytes each scan takes on this iPhone, its photos and its PDF, as last measured by `measureScans()`.
-    public private(set) var sizes: [UUID: Int] = [:]
+    /// The size of each scan, as last measured by `measureScans()`.
+    public private(set) var sizes: [UUID: ScanSize] = [:]
+    /// The bytes the kept folders of the scans that left the app take, as last measured by `measureScans()`.
+    public private(set) var keptSize = 0
     public let settings: SettingsStore
     /// Nil when Paperless cannot be used, as in most tests.
     public let archiver: Archiver?
@@ -272,12 +280,15 @@ public final class AppModel {
         delete(ids, keepingFiles: false)
     }
 
-    /// Measures away from the main actor the space each listed scan takes.
+    /// Measures away from the main actor each listed scan's PDF and the space everything takes.
     public func measureScans() async {
         let store = store, scans = scans
-        let sizes = await Task.detached { Dictionary(uniqueKeysWithValues: scans.map { ($0.id, store.size(of: $0)) }) }.value
+        let (sizes, kept) = await Task.detached {
+            (Dictionary(uniqueKeysWithValues: scans.map { ($0.id, ScanSize(pdf: store.pdfSize(of: $0), total: store.size(of: $0))) }), store.keptSize)
+        }.value
         guard !Task.isCancelled else { return }
         self.sizes = sizes
+        keptSize = kept
     }
 
     /// The scans sent, which stay on this iPhone a day longer; not the ones on their way to Paperless.

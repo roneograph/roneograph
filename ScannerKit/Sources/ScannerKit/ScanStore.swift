@@ -130,12 +130,22 @@ public struct ScanStore: Sendable {
 
     /// The bytes the scans take on disk, their folders and their PDFs, with the kept folders of the scans that left the app.
     public func size(of scans: [Scan]) -> Int {
-        scans.reduce(0) { $0 + size(of: $1) } + Self.allocatedSize(of: files(in: keptDirectory))
+        scans.reduce(0) { $0 + size(of: $1) } + keptSize
     }
 
     /// The bytes the scan takes on disk: its folder and its PDF.
     public func size(of scan: Scan) -> Int {
         Self.allocatedSize(of: files(in: directory(of: scan.id)) + [pdfURL(of: scan)])
+    }
+
+    /// The bytes of the scan's PDF, as the file is sent; nil before it is made.
+    public func pdfSize(of scan: Scan) -> Int? {
+        (try? pdfURL(of: scan).resourceValues(forKeys: [.fileSizeKey]))?.fileSize
+    }
+
+    /// The bytes the kept folders of the scans that left the app take on disk.
+    public var keptSize: Int {
+        Self.allocatedSize(of: files(in: keptDirectory))
     }
 
     private func files(in directory: URL) -> [URL] {

@@ -125,6 +125,13 @@ final class ScanStoreTests {
         #expect(store.size(of: [bill, letter]) == store.size(of: bill) + store.size(of: letter))
     }
 
+    @Test func sizesThePDFAsItIsSent() throws {
+        let bill = Scan(name: "Bill")
+        #expect(store.pdfSize(of: bill) == nil)
+        try Data(count: 50_000).write(to: store.pdfURL(of: bill))
+        #expect(store.pdfSize(of: bill) == 50_000)
+    }
+
     @Test func picksAnAvailableName() throws {
         let scans = [Scan(name: "Invoice")]
         try Data().write(to: root.appending(path: "Documents/Receipt.pdf"))

@@ -83,7 +83,7 @@ struct HomeView: View {
             }
             Section {
                 ForEach(app.scans) { scan in
-                    ScanRow(scan: scan, size: app.sizes[scan.id], store: app.store, owner: app.settings.value.hasSeveralOwners ? app.settings.value.owner(scan.owner?.id) : nil) { app.open(scan.id) }
+                    ScanRow(scan: scan, size: app.sizes[scan.id]?.pdf, store: app.store, owner: app.settings.value.hasSeveralOwners ? app.settings.value.owner(scan.owner?.id) : nil) { app.open(scan.id) }
                         .swipeActions(edge: .leading, allowsFullSwipe: true) {
                             ForEach(app.swipeActions(for: scan), id: \.self) { action in
                                 Button(action.title, systemImage: action.method.systemImage) { send(action.method, [scan.id]) }
@@ -189,6 +189,7 @@ private struct NotSentCard: View {
 /// Opens the scan in Review.
 private struct ScanRow: View {
     let scan: Scan
+    /// The bytes of its PDF, once measured.
     let size: Int?
     let store: ScanStore
     /// Shown only when there are several owners.

@@ -481,9 +481,14 @@ struct AppModelTests {
         #expect(app.model(for: first.id) == nil)
     }
 
-    @Test func measuresTheSpaceEachScanTakesAndTheirTotal() async throws {
+    @Test func measuresEachPDFAndTheSpaceEverythingTakes() async throws {
         let fixture = try Fixture()
-        let app = AppModel(processor: fixture.processor, settings: fixture.settings)
+        let clock = TestClock()
+        let app = AppModel(processor: fixture.processor, settings: fixture.settings, now: clock.now)
+        let gone = await fixture.capturedScan(in: app)
+        app.didSend([gone], by: .share)
+        clock.advance(hours: 25)
+        app.refresh()
         let bill = await fixture.capturedScan(in: app)
         await bill.preparePDF()
         let letter = await fixture.capturedScan(in: app)
@@ -491,12 +496,18 @@ struct AppModelTests {
         #expect(app.scansSummary == "2 scans")
 
         await app.measureScans()
-        #expect(app.sizes == [bill.id: fixture.store.size(of: bill.scan), letter.id: fixture.store.size(of: letter.scan)])
-        #expect(app.sizes[bill.id]! > app.sizes[letter.id]!)
-        #expect(app.scansSummary == "2 scans · \((app.sizes[bill.id]! + app.sizes[letter.id]!).fileSize)")
+        let pdf = try #require(fixture.store.pdfSize(of: bill.scan))
+        #expect(app.sizes == [
+            bill.id: ScanSize(pdf: pdf, total: fixture.store.size(of: bill.scan)),
+            letter.id: ScanSize(pdf: nil, total: fixture.store.size(of: letter.scan)),
+        ])
+        #expect(app.sizes[bill.id]!.total > pdf)
+        #expect(app.keptSize == fixture.store.keptSize)
+        #expect(app.keptSize > 0)
+        #expect(app.scansSummary == "2 scans · \(pdf.fileSize) of PDFs · \(fixture.store.size(of: [bill.scan, letter.scan]).fileSize) in all")
 
         app.delete(bill.id)
-        #expect(app.scansSummary == "1 scan · \(app.sizes[letter.id]!.fileSize)")
+        #expect(app.scansSummary == "1 scan · \((app.sizes[letter.id]!.total + app.keptSize).fileSize) in all")
         await app.measureScans()
         #expect(app.sizes.keys.sorted() == [letter.id])
     }
