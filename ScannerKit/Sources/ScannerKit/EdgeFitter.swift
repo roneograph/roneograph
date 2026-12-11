@@ -22,11 +22,19 @@ struct EdgeFitter {
     private let farOutside = 30
     private let minimumStep: Float = 0.06
     private let inlierDistance = 1.5
+    /// How many lines through two candidates, picked at random, are tried on each side.
+    private let hypotheses = 300
+    /// The share of the side's samples, but those where a piece of the paper is missing, that must have an edge on the line.
     private let minimumInliers = 0.6
+    /// The share of all the side's samples that must have an edge on the line.
+    private let minimumSupport = 0.4
+    /// How far from the line, in pixels, the paper's edge must go right where a piece of paper is missing.
+    private let tearDepth = 10.0
     /// One end of the side found must stay this close to the detected side: a line far from both ends is another object.
     private let maximumEndDistance = 15.0
     private let curlDistance = 3.0
-    /// The longest run of points beyond the line, as a fraction of the side's samples, that does not count as a curl.
+    /// The longest run of samples whose paper goes beyond the line but not beyond the detected side, as a fraction of the side's samples:
+    /// longer, the edge curls and the detected side keeps more paper.
     private let maximumCurl = 0.05
     /// The part of a side, at each end, where a slightly curled corner is ignored.
     private let cornerZone = 0.1
@@ -62,77 +70,110 @@ struct EdgeFitter {
         let length = (side * side).sum().squareRoot()
         guard length > 4 * spacing else { return nil }
         let outward = Point(side.y, -side.x) / length
-        let (points, samples) = edgePoints(from: a, along: side / length, length: length, outward: outward)
-        guard let (line, inliers) = fitLine(points), inliers >= 8, Double(inliers) >= minimumInliers * Double(samples) else { return nil }
+        let samples = edgeCandidates(from: a, along: side / length, length: length, outward: outward)
+        guard let (line, inliers) = fitLine(samples), inliers >= 8, Double(inliers) >= minimumSupport * Double(samples.count) else { return nil }
 
         var normal = Point(-line.direction.y, line.direction.x)
         if dot(normal, outward) < 0 { normal = -normal }
+        let torn = tornSamples(along: line, normal: normal, from: a, direction: side / length, samples: samples)
+        guard Double(inliers) >= minimumInliers * Double(samples.count - torn) else { return nil }
         guard min(abs(dot(a - line.point, normal)), abs(dot(b - line.point, normal))) <= maximumEndDistance else { return nil }
         var curl = 0, run = 0
-        for p in points {
-            let along = dot(p - a, side) / (length * length)
-            run = along > cornerZone && along < 1 - cornerZone && dot(p - line.point, normal) > curlDistance ? run + 1 : 0
+        for candidates in samples {
+            let nearest = candidates.min { abs(dot($0 - line.point, normal)) < abs(dot($1 - line.point, normal)) }
+            let curled = nearest.map { p in
+                let along = dot(p - a, side) / (length * length)
+                return along > cornerZone && along < 1 - cornerZone && dot(p - line.point, normal) > curlDistance && dot(p - a, outward) <= curlDistance
+            } ?? false
+            run = curled ? run + 1 : 0
             curl = max(curl, run)
         }
-        return Double(curl) <= maximumCurl * Double(samples) ? line : nil
+        return Double(curl) <= maximumCurl * Double(samples.count) ? line : nil
     }
 
-    /// Across the side every `spacing` pixels, the drop from paper to background nearest to the side.
-    private func edgePoints(from a: Point, along direction: Point, length: Double, outward: Point) -> (points: [Point], samples: Int) {
+    /// The samples at one end of the side where the line runs over the background because a piece of the paper is missing:
+    /// none has an edge on the line, and the paper's edge leaves the line steeply, unlike an edge that only bows or drifts away from it.
+    private func tornSamples(along line: Line, normal: Point, from a: Point, direction: Point, samples: [[Point]]) -> Int {
+        func mean(_ point: Point, _ offsets: ClosedRange<Int>) -> Float {
+            offsets.reduce(0) { $0 + sample(point + normal * Double($1)) } / Float(offsets.count)
+        }
+        let rows = samples.enumerated().map { index, candidates in
+            let base = a + direction * (spacing * Double(index + 1))
+            let onLine = base - normal * dot(base - line.point, normal)
+            let distances = candidates.map { dot($0 - line.point, normal) }
+            return (
+                supported: distances.contains { abs($0) < inlierDistance },
+                inside: mean(onLine, -8 ... -2),
+                outside: mean(onLine, 4 ... 12),
+                depth: distances.filter { $0 < 0 }.map { -$0 }.min() ?? .infinity
+            )
+        }
+        let supported = rows.filter(\.supported)
+        guard supported.count >= 2 else { return 0 }
+        let threshold = (median(supported.map(\.inside)) + median(supported.map(\.outside))) / 2
+        func run(_ order: [Int]) -> Int {
+            let missing = Array(order.prefix { !rows[$0].supported && rows[$0].inside < threshold })
+            guard let deepest = missing.suffix(3).map({ rows[$0].depth }).max(), deepest >= tearDepth else { return 0 }
+            return missing.count
+        }
+        return max(run(Array(rows.indices)), run(rows.indices.reversed()))
+    }
+
+    /// Across the side every `spacing` pixels, every drop from paper to background.
+    private func edgeCandidates(from a: Point, along direction: Point, length: Double, outward: Point) -> [[Point]] {
         let reach = band * Double(max(width, height))
         let offsets = Array(stride(from: -reach - Double(inside), to: reach + Double(farOutside) + 2, by: 1))
-        var points: [Point] = []
-        var samples = 0
+        let indices = Array(inside..<(offsets.count - farOutside - 1))
+        var samples: [[Point]] = []
         var prefix = [Float](repeating: 0, count: offsets.count + 1)
         for t in stride(from: spacing, to: length - spacing, by: spacing) {
-            samples += 1
             let base = a + direction * t
             for (i, offset) in offsets.enumerated() {
                 prefix[i + 1] = prefix[i] + sample(base + outward * offset)
             }
-            let candidates = Array(inside..<(offsets.count - farOutside - 1))
-            let steps = candidates.map { i in
+            let steps = indices.map { i in
                 let paper = (prefix[i] - prefix[i - inside]) / Float(inside)
                 let near = (prefix[i + 1 + outside] - prefix[i + 1]) / Float(outside)
                 let far = (prefix[i + 1 + farOutside] - prefix[i + 1 + outside]) / Float(farOutside - outside)
                 return paper - far >= minimumStep ? paper - near : 0
             }
-            var nearest: Double?
-            for (k, i) in candidates.enumerated() where steps[k] >= minimumStep
-                && (k == 0 || steps[k] >= steps[k - 1]) && (k == steps.count - 1 || steps[k] >= steps[k + 1])
-                && abs(offsets[i]) < abs(nearest ?? .infinity) {
-                nearest = offsets[i]
-            }
-            if let nearest { points.append(base + outward * nearest) }
+            samples.append(indices.indices.compactMap { k in
+                guard steps[k] >= minimumStep, k == 0 || steps[k] >= steps[k - 1], k == steps.count - 1 || steps[k] >= steps[k + 1] else { return nil }
+                return base + outward * offsets[indices[k]]
+            })
         }
-        return (points, samples)
+        return samples
     }
 
-    /// The line through the most points, refined on them.
-    private func fitLine(_ points: [Point]) -> (Line, Int)? {
-        guard points.count >= 2 else { return nil }
-        func inliers(of line: Line) -> [Point] {
+    /// The line on which the most samples have a candidate, refined on those candidates, and their number.
+    private func fitLine(_ samples: [[Point]]) -> (Line, Int)? {
+        func support(of line: Line) -> [Point] {
             let normal = Point(-line.direction.y, line.direction.x)
-            return points.filter { abs(dot($0 - line.point, normal)) < inlierDistance }
-        }
-        let step = max(1, points.count / 40)
-        var best: [Point] = []
-        for i in stride(from: 0, to: points.count, by: step) {
-            for j in stride(from: i + step, to: points.count, by: step) {
-                let d = points[j] - points[i]
-                guard dot(d, d) >= 100 else { continue }
-                let fitting = inliers(of: Line(point: points[i], direction: normalized(d)))
-                if fitting.count > best.count { best = fitting }
+            return samples.compactMap { candidates in
+                candidates.map { (point: $0, distance: abs(dot($0 - line.point, normal))) }
+                    .filter { $0.distance < inlierDistance }
+                    .min { $0.distance < $1.distance }?.point
             }
+        }
+        let all = samples.enumerated().flatMap { index, candidates in candidates.map { (index, $0) } }
+        guard all.count >= 2 else { return nil }
+        var random = SplitMix(seed: 0)
+        var best: [Point] = []
+        for _ in 0..<hypotheses {
+            let first = all[Int.random(in: 0..<all.count, using: &random)], second = all[Int.random(in: 0..<all.count, using: &random)]
+            let d = second.1 - first.1
+            guard first.0 != second.0, dot(d, d) >= 100 else { continue }
+            let fitting = support(of: Line(point: first.1, direction: normalized(d)))
+            if fitting.count > best.count { best = fitting }
         }
         guard best.count >= 2 else { return nil }
         var line = Line(through: best)
         for _ in 0..<2 {
-            let fitting = inliers(of: line)
+            let fitting = support(of: line)
             guard fitting.count >= 2 else { break }
             line = Line(through: fitting)
         }
-        return (line, inliers(of: line).count)
+        return (line, support(of: line).count)
     }
 
     /// Bilinear, with pixel centers at half pixels and the edges repeated.
@@ -148,6 +189,11 @@ struct EdgeFitter {
 }
 
 private typealias Point = SIMD2<Double>
+
+private func median(_ values: [Float]) -> Float {
+    let sorted = values.sorted()
+    return sorted.count % 2 == 1 ? sorted[sorted.count / 2] : (sorted[sorted.count / 2 - 1] + sorted[sorted.count / 2]) / 2
+}
 
 private func dot(_ a: Point, _ b: Point) -> Double { (a * b).sum() }
 
@@ -182,5 +228,18 @@ private struct Line {
         let d = other.point - point
         let t = (d.x * other.direction.y - d.y * other.direction.x) / cross
         return point + direction * t
+    }
+}
+
+/// Random numbers that are the same on every run, so a page is always cropped the same way.
+private struct SplitMix: RandomNumberGenerator {
+    var seed: UInt64
+
+    mutating func next() -> UInt64 {
+        seed &+= 0x9E37_79B9_7F4A_7C15
+        var z = seed
+        z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+        z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+        return z ^ (z >> 31)
     }
 }

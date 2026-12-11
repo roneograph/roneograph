@@ -25,6 +25,15 @@ struct EdgeFitterTests {
         #expect(fitted.maxCornerDistance(to: quad(sheet)) < 2 / CGFloat(height))
     }
 
+    @Test func takesTheEdgeBehindALogoNearerToTheDetectedSide() {
+        let torn = photo { x, y in
+            self.inSheet(x, y) && (x - 200) / 120 + (y - 200) / 120 >= 1 && !(x >= 300 && x <= 700 && y >= 240 && y <= 290)
+        }
+        let detected = quad([CGPoint(x: 200, y: 320), sheet[1], sheet[2], sheet[3]])
+        let fitted = EdgeFitter(luminance: torn, width: width, height: height).fit(detected)
+        #expect(fitted.maxCornerDistance(to: quad(sheet)) < 2 / CGFloat(height))
+    }
+
     @Test func takesARaggedEdgeForStraight() {
         let ragged = photo { x, y in
             self.inSheet(x, y) || (x >= 195 && x < 200 && y >= 200 && y <= 1400 && Int(y) % 20 < 4)
@@ -44,6 +53,13 @@ struct EdgeFitterTests {
         let curled = photo { x, y in x >= 200 && x <= 1000 && y >= 200 && y <= 1400 + (x > 700 ? 40 * pow((x - 700) / 300, 2) : 0) }
         let detected = quad([sheet[0], sheet[1], CGPoint(x: 1000, y: 1440), sheet[3]])
         let fitted = EdgeFitter(luminance: curled, width: width, height: height).fit(detected)
+        #expect(fitted.maxCornerDistance(to: detected) < 2 / CGFloat(height))
+    }
+
+    @Test func takesNoEdgeBendingAwayForATear() {
+        let bent = photo { x, y in x >= 200 && x <= 1000 && y >= 200 + (x < 560 ? (560 - x) * 0.08 : 0) && y <= 1400 }
+        let detected = quad([CGPoint(x: 200, y: 230), sheet[1], sheet[2], sheet[3]])
+        let fitted = EdgeFitter(luminance: bent, width: width, height: height).fit(detected)
         #expect(fitted.maxCornerDistance(to: detected) < 2 / CGFloat(height))
     }
 
