@@ -25,7 +25,8 @@ struct ScanKeepingTests {
         app.refresh()
 
         #expect(app.scans.map(\.id) == [scan.id])
-        #expect(app.scans.first?.status() == "Not sent · now · 2 pages")
+        #expect(app.scans.first?.status == "Not sent · now")
+        #expect(app.scans.first?.pageCount == 2)
         #expect(app.notSent.map(\.id) == [scan.id])
         #expect(fixture.store.all().first?.sent == nil)
     }

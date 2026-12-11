@@ -157,17 +157,26 @@ extension Collection<RememberedValue> {
 }
 
 extension Scan {
-    /// Under the scan's name on Home: "Shared yesterday · 1 page · 120 KB", "Archiving… · 1 page", "Not sent · now · 3 pages"; the size of its PDF once measured.
-    public func status(size: Int? = nil) -> String {
-        let pages = [(pages.count + pending.count).counted("page"), size?.fileSize].compactMap(\.self).joined(separator: " · ")
+    /// Under the scan's name on Home, where it is and since when: "Shared yesterday", "Archiving…", "Not sent · now".
+    public var status: String {
         switch archiving?.state {
-        case .uploading: return "Archiving… · \(pages)"
-        case .waiting: return "Waiting for Paperless · \(pages)"
+        case .uploading: return "Archiving…"
+        case .waiting: return "Waiting for Paperless"
         case .failed(let reason): return "Not archived: \(reason)"
         case nil: break
         }
-        if let sent { return "\(sent.method.pastTense) \(Self.relative(sent.date)) · \(pages)" }
-        return "Not sent · \(Self.relative(created)) · \(pages)"
+        if let sent { return "\(sent.method.pastTense) \(Self.relative(sent.date))" }
+        return "Not sent · \(Self.relative(created))"
+    }
+
+    /// The pages on Home, captured and still being processed.
+    public var pageCount: Int {
+        pages.count + pending.count
+    }
+
+    /// The row on Home as VoiceOver reads it, with what the thumbnail and the size show: "Water bill, Not sent · now, 3 pages, 120 KB".
+    public func spokenRow(size: Int?, owner: String? = nil) -> String {
+        [title, status, owner, pageCount.counted("page"), size?.fileSize].compactMap(\.self).joined(separator: ", ")
     }
 
     private static func relative(_ date: Date) -> String {
@@ -190,7 +199,7 @@ extension AppModel {
 
 extension Int {
     /// A size in bytes, as for files: "1.2 MB".
-    var fileSize: String {
+    public var fileSize: String {
         ByteCountFormatter.string(fromByteCount: Int64(self), countStyle: .file)
     }
 }

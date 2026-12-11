@@ -199,9 +199,15 @@ private struct ScanRow: View {
     var body: some View {
         Button(action: open) {
             HStack(spacing: 12) {
-                ScanThumbnail(scan: scan, store: store, width: 36)
+                PagesThumbnail(scan: scan, store: store)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(scan.title).font(.headline).lineLimitUnlessAccessibilitySize(1)
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(scan.title).font(.headline).lineLimitUnlessAccessibilitySize(1)
+                        Spacer(minLength: 0)
+                        if let size {
+                            Text(size.fileSize).font(.footnote).monospacedDigit().foregroundStyle(.secondary).fixedSize()
+                        }
+                    }
                     status.font(.subheadline)
                     if let owner {
                         Label(owner.name, systemImage: owner.kind.systemImage)
@@ -216,6 +222,7 @@ private struct ScanRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(scan.spokenRow(size: size, owner: owner?.name))
     }
 
     @ViewBuilder
@@ -223,19 +230,54 @@ private struct ScanRow: View {
         if let archiving = scan.archiving {
             HStack(spacing: 4) {
                 Image(systemName: archiving.isInProgress ? "arrow.up.circle" : "exclamationmark.triangle.fill")
-                Text(scan.status(size: size))
+                Text(scan.status)
             }
             .foregroundStyle(archiving.isInProgress ? AnyShapeStyle(.tint) : AnyShapeStyle(Color(.warning)))
             .lineLimitUnlessAccessibilitySize(1)
         } else if scan.sent != nil {
             HStack(spacing: 4) {
                 Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
-                Text(scan.status(size: size)).foregroundStyle(.secondary)
+                Text(scan.status).foregroundStyle(.secondary)
             }
             .lineLimitUnlessAccessibilitySize(1)
         } else {
-            Text(scan.status(size: size)).foregroundStyle(Color(.warning)).lineLimitUnlessAccessibilitySize(1)
+            Text(scan.status).foregroundStyle(Color(.warning)).lineLimitUnlessAccessibilitySize(1)
         }
+    }
+}
+
+/// The first page, on sheets stacked behind it with their count when the scan has several.
+private struct PagesThumbnail: View {
+    let scan: Scan
+    let store: ScanStore
+    private let width: CGFloat = 36
+
+    var body: some View {
+        ZStack {
+            if scan.pageCount > 1 {
+                ForEach([6, 3], id: \.self) { offset in
+                    Rectangle()
+                        .fill(.white)
+                        .shadow(color: .black.opacity(0.25), radius: 0.75)
+                        .frame(width: width, height: width / Paper.a4.aspectRatio)
+                        .offset(x: offset, y: -offset)
+                }
+            }
+            ScanThumbnail(scan: scan, store: store, width: width)
+        }
+        .overlay(alignment: .bottomTrailing) {
+            if scan.pageCount > 1 {
+                Text("\(scan.pageCount)")
+                    .font(.caption2.weight(.semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 5)
+                    .frame(minWidth: 18, minHeight: 18)
+                    .background(Color(white: 0.28), in: Capsule())
+                    .offset(x: 7, y: 5)
+            }
+        }
+        .frame(width: width + 6, height: width / Paper.a4.aspectRatio + 6, alignment: .bottomLeading)
     }
 }
 

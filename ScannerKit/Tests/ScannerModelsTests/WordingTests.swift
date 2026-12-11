@@ -93,14 +93,22 @@ struct WordingTests {
     @Test func saysWhereEachScanIsOnHome() {
         var scan = Scan(name: "bill", title: "Water bill")
         scan.pages = [ScanPage(quad: nil, analysis: .sample)]
-        #expect(scan.status() == "Not sent · now · 1 page")
-        #expect(scan.status(size: 120_000) == "Not sent · now · 1 page · \(ByteCountFormatter.string(fromByteCount: 120_000, countStyle: .file))")
+        #expect(scan.status == "Not sent · now")
         scan.sent = Sent(date: Date(), method: .share)
-        #expect(scan.status() == "Shared now · 1 page")
-        #expect(scan.status(size: 120_000) == "Shared now · 1 page · \(ByteCountFormatter.string(fromByteCount: 120_000, countStyle: .file))")
+        #expect(scan.status == "Shared now")
         scan.sent = Sent(date: Date().addingTimeInterval(-3 * 86400), method: .share)
-        #expect(scan.status().hasPrefix("Shared "))
-        #expect(!scan.status().contains("now"))
+        #expect(scan.status.hasPrefix("Shared "))
+        #expect(!scan.status.contains("now"))
+    }
+
+    @Test func readsTheHomeRowWithItsPagesAndSize() {
+        var scan = Scan(name: "bill", title: "Water bill")
+        scan.pages = [ScanPage(quad: nil, analysis: .sample), ScanPage(quad: nil, analysis: .sample)]
+        scan.pending = [PendingPage(id: UUID(), liveQuad: nil)]
+        #expect(scan.pageCount == 3)
+        #expect(scan.spokenRow(size: nil) == "Water bill, Not sent · now, 3 pages")
+        let size = ByteCountFormatter.string(fromByteCount: 120_000, countStyle: .file)
+        #expect(scan.spokenRow(size: 120_000, owner: "Claire Dupont") == "Water bill, Not sent · now, Claire Dupont, 3 pages, \(size)")
     }
 
     @MainActor
