@@ -463,6 +463,12 @@ enum DocumentVocabulary {
         "lafourchette", "calendly", "pennylane", "quickbooks", "freshbooks", "xero",
     ]
 
+    /// Postal operators, whose postage mark is printed on the letters of others, folded and with words joined.
+    static let postalOperators: Set<String> = [
+        "laposte", "deutschepost", "osterreichischepost", "dieschweizerischepost", "swisspost", "postch", "bpost", "postnl", "posteitaliane", "correos",
+        "royalmail", "anpost", "usps", "unitedstatespostalservice", "canadapost", "postescanada",
+    ]
+
     /// Mail providers whose domains say nothing about the sender.
     static let mailProviders: Set<String> = [
         "gmail", "googlemail", "yahoo", "ymail", "outlook", "hotmail", "live", "msn", "icloud", "me", "mac", "aol", "orange", "wanadoo", "free",

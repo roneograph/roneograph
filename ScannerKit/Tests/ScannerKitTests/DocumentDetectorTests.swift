@@ -1255,6 +1255,19 @@ struct DocumentDetectorTests {
         #expect(detector.detect(lines: lines, knownIssuers: KnownIssuers(["Harvest"])).details.issuer == "Harbor Point Plaza")
     }
 
+    @Test(arguments: [["La Poste"], ["La Poste", "Harbor"]])
+    func ignoresThePostageMarkOfALetter(names: [String]) {
+        let mark = TextLine(text: "LA POSTE", frame: CGRect(x: 0.48, y: 0.15, width: 0.09, height: 0.013))
+        let expected = names.contains("Harbor") ? "Harbor" : "Harbor Point Plaza"
+        #expect(detector.detect(lines: statement(with: [mark]), knownIssuers: KnownIssuers(names)).details.issuer == expected)
+    }
+
+    @Test func takesAPostalOperatorForTheIssuerOfItsOwnLetter() {
+        let lines = [line("LA POSTE", y: 0.08), line("La Poste, siège social : 9 rue des Tilleuls, Paris", y: 0.95)]
+        #expect(detector.detect(lines: statement(with: lines), knownIssuers: KnownIssuers(["La Poste"])).details.issuer == "La Poste")
+        #expect(detector.detect(lines: [lines[0]], knownIssuers: KnownIssuers(["La Poste"])).details.issuer == "La Poste")
+    }
+
     @Test(arguments: ["QX", "Group"])
     func ignoresKnownNamesTooShortOrGenericToTellApart(name: String) {
         let lines = statement(with: [line(name, y: 0.08)])

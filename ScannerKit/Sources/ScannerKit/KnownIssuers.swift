@@ -48,10 +48,19 @@ public struct KnownIssuers: Sendable {
     /// The known name the page shows best, unless another one is shown as well; otherwise `detected`.
     func issuer(on page: DocumentDetector.Page, detected: String?) -> String? {
         guard !names.isEmpty else { return detected }
-        let shown = Self.widest(evidence(on: page).filter { $0.value >= .legalName })
+        var shown = Self.widest(evidence(on: page).filter { $0.value >= .legalName })
+        let senders = shown.filter { !Self.isPostageMark($0.key, on: page, detected: detected) }
+        if !senders.isEmpty || detected != nil { shown = senders }
         guard let best = shown.values.max() else { return detected }
         let top = shown.filter { $0.value == best }
         return top.count == 1 ? top.first?.key.name : detected
+    }
+
+    /// A postal operator prints its name on the letters of others, once: it only sends the page when its name is there again or when the layout takes it for the issuer.
+    private static func isPostageMark(_ name: Name, on page: DocumentDetector.Page, detected: String?) -> Bool {
+        let letters = name.words.joined()
+        guard DocumentVocabulary.postalOperators.contains(letters), detected.map({ PaperlessMatcher.words($0).joined() }) != letters else { return false }
+        return page.lines.count { $0.isOnTheIssuerSide && PaperlessMatcher.contains(OwnerMatcher.words($0.text), name.words) } < 2
     }
 
     /// The best evidence of each known name on the page.
