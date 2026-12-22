@@ -126,6 +126,30 @@ struct PageCleanerTests {
         #expect(r < 0.4)
     }
 
+    @Test func removesADeepShadowOverALargePartOfThePage() async throws {
+        let page = SyntheticPage().render()
+        let shadow = CIFilter(name: "CILinearGradient", parameters: [
+            "inputPoint0": CIVector(x: page.extent.width * 0.35, y: 0), "inputPoint1": CIVector(x: page.extent.width * 0.5, y: 0),
+            "inputColor0": CIColor(red: 0.5, green: 0.46, blue: 0.4), "inputColor1": CIColor(red: 1, green: 1, blue: 1),
+        ])!.outputImage!.cropped(to: page.extent)
+        let photo = page.applyingFilter("CIMultiplyCompositing", parameters: [kCIInputBackgroundImageKey: shadow])
+        let clean = cleaner.render(photo, analysis: try await cleaner.analyze(photo), look: .color)
+        for point in [CGPoint(x: 0.03, y: 0.3), CGPoint(x: 0.04, y: 0.7), CGPoint(x: 0.3, y: 0.05), CGPoint(x: 0.97, y: 0.5)] {
+            let (r, g, b) = color(of: clean, at: point)
+            #expect(min(r, g, b) > 0.93, "paper at \(point) is \(r), \(g), \(b)")
+        }
+    }
+
+    @Test(arguments: [(0.6, 0.6, 0.6), (0.2, 0.3, 0.25), (0.7, 0.1, 0.2)])
+    func keepsALargePrintedPanelAlongASide(rgb: (Double, Double, Double)) async throws {
+        let page = SyntheticPage().render()
+        let panel = CIImage(color: CIColor(red: rgb.0, green: rgb.1, blue: rgb.2)).cropped(to: CGRect(x: 0, y: 0, width: page.extent.width * 0.3, height: page.extent.height))
+        let photo = panel.composited(over: page)
+        let clean = cleaner.render(photo, analysis: try await cleaner.analyze(photo), look: .color)
+        let (r, g, b) = color(of: clean, at: CGPoint(x: 0.15, y: 0.5))
+        #expect(min(r, g, b) < 0.7, "panel is \(r), \(g), \(b)")
+    }
+
     @Test(arguments: [(CGImagePropertyOrientation.down, PageOrientation.down), (.right, .left), (.left, .right)])
     func turnsAPageUpright(turned: CGImagePropertyOrientation, fix: PageOrientation) async throws {
         #expect(try await cleaner.analyze(SyntheticPage().render().oriented(turned)).orientation == fix)

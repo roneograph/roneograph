@@ -38,7 +38,7 @@ public struct PageAnalysis: Equatable, Codable, Sendable {
     public var suggestedLook: PageLook
     /// Share of the page covered by colored ink.
     public var colorFraction: Double
-    /// Share of the page covered by large dark areas, such as pictures.
+    /// Share of the page covered by large dark areas, such as pictures; 0 when they are a shadow.
     public var pictureFraction: Double
     /// Median height of the text lines as a share of the page's long side, nil without enough text.
     public var textLineHeight: Double?
@@ -82,6 +82,16 @@ public struct PageCleaner: Sendable {
     private let pictureDarkness: Float = 0.45
     /// Above this, shadow removal could wash out the pictures, so the page is only evened by its paper color.
     private let pictureFractionForPaperColor: Double = 0.15
+    /// What a shadow covers at least of a side of the page, and at most of the page.
+    private let shadowSide: Double = 0.75
+    private let shadowFraction: Double = 0.5
+    /// A shadow dims every color alike: most of its pixels are less saturated than a printed background.
+    private let shadowSaturation: Float = 0.5
+    private let saturatedFractionForPicture: Double = 0.5
+    /// Once evened, a shadow is paper with some ink on it; a picture or the desk stays mostly dark.
+    private let inkFractionForPicture: Double = 0.45
+    /// Closer to 1, the darkest and lightest parts of the area are the same flat print.
+    private let flatness: Float = 0.9
     private let minimumSkew: Double = 0.15
     /// Lighter than the ink of the skew, so text blurred into gray smudges still counts, while the other side showing through does not.
     private let markDarkness: Float = 0.85
@@ -101,7 +111,7 @@ public struct PageCleaner: Sendable {
         let upright = page.oriented(orientation.imageOrientation)
         let paper = background(of: upright)
         let normalized = divide(upright, by: paper)
-        let pictureFraction = pictureFraction(Bitmap(paper, longSide: statisticsSize, context: context))
+        let pictureFraction = pictureFraction(paper: Bitmap(paper, longSide: statisticsSize, context: context), normalized: Bitmap(normalized, longSide: statisticsSize, context: context))
         let colorFraction = colorFraction(normalized)
         let look: PageLook = colorFraction >= colorFractionForColor ? .color : .gray
         return PageAnalysis(orientation: orientation, skewDegrees: skew(of: normalized), suggestedLook: look, colorFraction: colorFraction, pictureFraction: pictureFraction, textLineHeight: textLineHeight, markFraction: markFraction(normalized))
@@ -190,12 +200,38 @@ public struct PageCleaner: Sendable {
 
     // MARK: Content
 
-    /// Share of the page covered by large dark areas, much darker than the paper.
-    private func pictureFraction(_ paper: Bitmap) -> Double {
+    /// Share of the page covered by large dark areas, much darker than the paper, unless they are a shadow.
+    private func pictureFraction(paper: Bitmap, normalized: Bitmap) -> Double {
         let luminances = (0..<paper.count).map(paper.luminance)
         let white = Bitmap.percentile(luminances, 0.9)
-        let dark = luminances.filter { $0 < white * pictureDarkness }.count
-        return Double(dark) / Double(max(1, paper.count))
+        let dark = luminances.indices.filter { luminances[$0] < white * pictureDarkness }
+        let fraction = Double(dark.count) / Double(max(1, paper.count))
+        return fraction < shadowFraction && isShadow(dark, paper: paper, luminances: luminances, normalized: normalized) ? 0 : fraction
+    }
+
+    /// Whether dark areas are the shadow of a hand or a phone over the paper: it comes in from a side of the page, without a color of its own, uneven, and with paper under it.
+    private func isShadow(_ dark: [Int], paper: Bitmap, luminances: [Float], normalized: Bitmap) -> Bool {
+        let (width, height) = (paper.width, paper.height)
+        let sides = [
+            Double(dark.count { $0 % width == 0 }) / Double(height),
+            Double(dark.count { $0 % width == width - 1 }) / Double(height),
+            Double(dark.count { $0 / width == 0 }) / Double(width),
+            Double(dark.count { $0 / width == height - 1 }) / Double(width),
+        ]
+        guard sides.contains(where: { $0 >= shadowSide }) else { return false }
+
+        let levels = dark.map { luminances[$0] }
+        guard Bitmap.percentile(levels, 0.1) < Bitmap.percentile(levels, 0.9) * flatness else { return false }
+
+        let white = (0..<3).map { channel in max(0.05, Bitmap.percentile((0..<paper.count).map { paper.pixels[$0 * 4 + channel] }, 0.9)) }
+        let saturated = dark.count { i in
+            let (r, g, b) = paper.rgb(i)
+            let color = [r / white[0], g / white[1], b / white[2]]
+            let lightest = max(color[0], color[1], color[2])
+            return lightest - min(color[0], color[1], color[2]) > lightest * shadowSaturation
+        }
+        let ink = dark.count { normalized.luminance($0) < inkDarkness }
+        return Double(saturated) < Double(dark.count) * saturatedFractionForPicture && Double(ink) < Double(dark.count) * inkFractionForPicture
     }
 
     private func colorFraction(_ image: CIImage) -> Double {
