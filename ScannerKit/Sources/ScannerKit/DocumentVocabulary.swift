@@ -429,6 +429,9 @@ enum DocumentVocabulary {
         "importe", "importo", "totale", "subtotal", "sous-total", "lieu", "depart", "arrivee", "telephone", "phone", "tel", "telefon", "telefono",
     ]
 
+    /// Words set before the name of an author, as "PAR" over "TILIO BRASK", folded: alone on a line, they name nobody.
+    static let authorPrepositions: Set<String> = ["par", "by", "from", "von", "por", "da"]
+
     /// Words naming a taxi or ride company, folded.
     static let taxiWords: Set<String> = ["taxi", "taxis", "taxicab", "taxicabs", "vtc"]
 

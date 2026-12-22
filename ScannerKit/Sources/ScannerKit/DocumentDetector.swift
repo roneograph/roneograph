@@ -24,7 +24,7 @@ public struct DocumentDetector: Sendable {
         let kind = Self.kind(of: page, aspectRatio: aspectRatio)
         let type = Self.type(in: page, kind: kind)
         let evidence = IssuerEvidence(page: page)
-        let candidates = Self.issuerCandidates(in: page, clues: kind.clues, evidence: evidence)
+        let candidates = Self.issuerCandidates(in: page, kind: kind, evidence: evidence)
         let detectedIssuer = Self.issuer(among: candidates, page: page, evidence: evidence)
         let issuer = knownIssuers.issuer(on: page, detected: detectedIssuer)
         let details = DocumentDetails(
@@ -484,10 +484,11 @@ public struct DocumentDetector: Sendable {
     // MARK: Issuer
 
     /// Name-like lines in the header that may name the issuer, as neither an owner, a recipient, a row of amounts nor a label alone or with a number, as "Tavolo 4".
-    /// An uncertain reading, as of a logo, counts only when a web domain or a legal name on the page confirms it.
+    /// An uncertain reading, as of a logo, counts only when something else on the page confirms it.
     /// A known issuer such as "Finances publiques" counts anywhere in the header; a state emblem such as "République française" never does.
-    static func issuerCandidates(in page: Page, clues: [[(range: Range<Int>, tag: Clue)]], evidence: IssuerEvidence) -> [Line] {
-        joiningContinuations(of: page).filter { indices, line in
+    static func issuerCandidates(in page: Page, kind: Kind, evidence: IssuerEvidence) -> [Line] {
+        let clues = kind.clues
+        return joiningContinuations(of: page).filter { indices, line in
             if !line.mayNameTheIssuer { return false }
             let text = line.text.trimmingCharacters(in: .whitespaces)
             let letters = text.filter(\.isLetter).count
@@ -495,9 +496,10 @@ public struct DocumentDetector: Sendable {
             let isKnownName = indices.contains { index in clues[index].contains { $0.tag.isInNames } }
             if emblems.contains(Self.letters(text)) { return false }
             let inHeader = (line.frame.minY < 0.3 && (line.frame.minX < 0.5 || isKnownName)) || (line.frame.minY < 0.12 && page.isLarge(line))
-            guard inHeader, line.confidence > 0.5 || (line.confidence >= 0.5 && (isConfirmed(line, by: evidence) || namesATaxi(line))), (3...60).contains(text.count), line.words.count <= 8, Double(letters) >= Double(text.count) * 0.6, digits <= 2,
+            guard inHeader, line.confidence > 0.5 || (line.confidence >= 0.5 && isCredible(line, on: page, kind: kind, evidence: evidence)), (3...60).contains(text.count), line.words.count <= 8, Double(letters) >= Double(text.count) * 0.6, digits <= 2,
                   !(text.first?.isNumber ?? false), !text.contains("@"), !text.contains(":"), !text.lowercased().contains("www."), IssuerEvidence.domains(in: text).isEmpty,
                   !line.words.isEmpty else { return false }
+            if line.words.allSatisfy({ DocumentVocabulary.authorPrepositions.contains($0.key) }) { return false }
             if startsLikeRecipient(line) || isGreeting(line, on: page) || startsWithConnector(line) || addressesTheReader(line) { return false }
             if isHeadingOrLabel(line) && !isCompanyName(line, evidence: evidence) || continuesALabel(line, on: page) || namesAProduct(line, on: page) { return false }
             if goesOnInTheRow(line, on: page) { return false }
@@ -669,6 +671,27 @@ public struct DocumentDetector: Sendable {
         let gap = line.frame.minY - previous.frame.maxY
         let isAligned = (line.frame.minX > previous.frame.minX - 0.02 && line.frame.minX < previous.frame.maxX) || abs(line.frame.midX - previous.frame.midX) < 0.03
         return isAligned && gap > -min(line.frame.height, previous.frame.height) * 0.5 && gap < min(line.frame.height, previous.frame.height)
+    }
+
+    /// Whether a name read uncertainly is right: confirmed by a web domain or a legal name, printed again, naming a taxi, or set over the street of the shop on a receipt.
+    /// Over a street on another document, it is more often the reader.
+    private static func isCredible(_ line: Line, on page: Page, kind: Kind, evidence: IssuerEvidence) -> Bool {
+        isConfirmed(line, by: evidence) || namesATaxi(line) || isPrintedAgain(line, on: page, isReceipt: kind.documentType == .receipt) || (kind.documentType == .receipt && isOverAStreet(line, on: page))
+    }
+
+    /// Whether the name is read the same elsewhere on the page, as "MOLVERE" in "Molvere vous remercie". It is more often a street or a city in an address, a label on the same row,
+    /// a piece of a phrase next to a slash, a common word when always in lowercase, and the reader in the address window of a letter.
+    private static func isPrintedAgain(_ line: Line, on page: Page, isReceipt: Bool) -> Bool {
+        let isInAddressWindow = !isReceipt && line.frame.minX >= 0.4 && line.frame.minY >= 0.12 && !page.isLarge(line)
+        if isInAddressWindow || line.text.contains("/") { return false }
+        let isCapitalized = line.text.contains(where: \.isUppercase)
+        let name = OwnerMatcher.words(issuerName(of: line))
+        guard let first = name.first, !smallWords.subtracting(articles).contains(first), name.joined().filter(\.isLetter).count >= 4 else { return false }
+        return page.lines.contains { other in
+            other.isOnTheIssuerSide && abs(other.frame.midY - line.frame.midY) > max(other.frame.height, line.frame.height) / 2
+                && (isCapitalized || other.text.contains(where: \.isUppercase)) && !other.text.contains("@") && !isAddress(other)
+                && PaperlessMatcher.contains(OwnerMatcher.words(other.text), name)
+        }
     }
 
     /// Whether a web domain confirms the name, or a legal name is the name: every longer word of the domain is in the name, as "verdalis.fr" for "VeRDaLiS",

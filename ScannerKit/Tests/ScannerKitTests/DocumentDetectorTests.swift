@@ -401,6 +401,72 @@ struct DocumentDetectorTests {
         #expect(detector.detect(lines: Array(lines.dropLast())).details.issuer != "Verdalis")
     }
 
+    /// A shop's receipt whose lines at the top are set in the middle, one under the other.
+    private func shopReceipt(_ header: [(text: String, height: Double, confidence: Float)], footer: String = "Merci de votre visite") -> [TextLine] {
+        var y = 0.03
+        let top = header.map { row in
+            defer { y += row.height + 0.008 }
+            return TextLine(text: row.text, frame: CGRect(x: 0.3, y: y, width: 0.4, height: row.height), confidence: row.confidence)
+        }
+        return top + [
+            TextLine(text: "TOTAL TTC", frame: CGRect(x: 0.1, y: 0.5, width: 0.2, height: 0.018)),
+            TextLine(text: "42,50 €", frame: CGRect(x: 0.7, y: 0.5, width: 0.2, height: 0.018)),
+            TextLine(text: "TVA 10%", frame: CGRect(x: 0.1, y: 0.55, width: 0.2, height: 0.018)),
+            TextLine(text: "3,86 €", frame: CGRect(x: 0.7, y: 0.55, width: 0.2, height: 0.018)),
+            TextLine(text: footer, frame: CGRect(x: 0.2, y: 0.8, width: 0.5, height: 0.018)),
+        ]
+    }
+
+    @Test func takesAShopReadUncertainlyRightOverItsStreetOnAReceipt() {
+        let lines = shopReceipt([("KERDALIS", 0.022, 0.5), ("27 RUE DES GLYCINES", 0.02, 1), ("75999 PARIS", 0.02, 1)])
+        #expect(detector.detect(lines: lines, aspectRatio: 0.35).details.issuer == "Kerdalis")
+    }
+
+    @Test func takesALogoReadUncertainlyWhenItsNameIsPrintedAgain() {
+        let header: [(text: String, height: Double, confidence: Float)] = [("ORVANE par Tilio Brask", 0.018, 0.5), ("ORVANE", 0.06, 0.5), ("PAR", 0.018, 1), ("TILIO", 0.018, 0.5), ("BRASK", 0.018, 0.5), ("Tél 01 99 00 12 34", 0.018, 1)]
+        #expect(detector.detect(lines: shopReceipt(header, footer: "Par ORVANE 2 EQUIPE"), aspectRatio: 0.5).details.issuer == "Orvane")
+        #expect(detector.detect(lines: shopReceipt([("ORVANE", 0.06, 0.5), ("Tél 01 99 00 12 34", 0.018, 1)]), aspectRatio: 0.5).details.issuer == nil)
+    }
+
+    @Test(arguments: ["PAR", "By", "From"])
+    func neverTakesTheWordBeforeANameAsTheIssuer(word: String) {
+        #expect(detector.detect(lines: shopReceipt([(word, 0.03, 1), ("Tél 01 99 00 12 34", 0.018, 1)]), aspectRatio: 0.5).details.issuer == nil)
+    }
+
+    @Test(arguments: ["22 RUE DE KERDALIS", "contact.kerdalis@gmail.com"])
+    func aNameInAnAddressDoesNotConfirmALogoReadUncertainly(other: String) {
+        let lines = [
+            TextLine(text: "KERDALIS", frame: CGRect(x: 0.1, y: 0.05, width: 0.2, height: 0.02), confidence: 0.5),
+            line("Lorem ipsum", y: 0.5),
+            line(other, y: 0.7),
+        ]
+        #expect(detector.detect(lines: lines).details.issuer == nil)
+    }
+
+    @Test(arguments: [
+        ("tartelettes", CGRect(x: 0.1, y: 0.1, width: 0.2, height: 0.02), "tartelettes", CGRect(x: 0.1, y: 0.5, width: 0.2, height: 0.02)),
+        ("Mile C", CGRect(x: 0.1, y: 0.2, width: 0.05, height: 0.01), "Mile D", CGRect(x: 0.65, y: 0.202, width: 0.05, height: 0.01)),
+        ("/LOIRE", CGRect(x: 0.45, y: 0.25, width: 0.1, height: 0.018), "Fait à MELVILLE / LOIRE", CGRect(x: 0.1, y: 0.76, width: 0.25, height: 0.018)),
+        ("SARL KERDALIS", CGRect(x: 0.49, y: 0.22, width: 0.1, height: 0.012), "SARL KERDALIS", CGRect(x: 0.05, y: 0.78, width: 0.1, height: 0.012)),
+    ])
+    func aWordFoundAgainIsNotAlwaysAnIssuer(text: String, frame: CGRect, other: String, otherFrame: CGRect) {
+        let lines = [
+            TextLine(text: text, frame: frame, confidence: 0.5),
+            TextLine(text: other, frame: otherFrame, confidence: 0.5),
+            line("lorem ipsum dolor sit amet", y: 0.6, height: 0.012),
+        ]
+        #expect(detector.detect(lines: lines).details.issuer == nil)
+    }
+
+    @Test func leavesTheReaderReadUncertainlyOverAStreetOutOfTheIssuersOfALetter() {
+        let lines = [
+            TextLine(text: "SCI KERDALIS", frame: CGRect(x: 0.1, y: 0.15, width: 0.2, height: 0.012), confidence: 0.5),
+            TextLine(text: "27 RUE DES GLYCINES", frame: CGRect(x: 0.1, y: 0.165, width: 0.3, height: 0.012)),
+            line("Madame, Monsieur,", y: 0.4),
+        ]
+        #expect(detector.detect(lines: lines).details.issuer == nil)
+    }
+
     @Test func takesALogoWhoseLongWordIsInTheWebDomain() {
         let lines = [
             line("Bertrand de", y: 0.04, height: 0.012),
