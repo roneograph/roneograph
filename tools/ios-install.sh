@@ -9,6 +9,11 @@ python=$3
 device=$4
 shift 4
 
+if ! "$python" -c 'import pymobiledevice3'; then
+    echo "$python cannot load pymobiledevice3: install it, or set PYTHON in local.mk to the Python that has it." >&2
+    exit 1
+fi
+
 xcodebuild -quiet -project "$project" -scheme Roneograph -configuration Release -destination 'generic/platform=iOS' \
     -derivedDataPath "$build" -allowProvisioningUpdates -allowProvisioningDeviceRegistration "$@" build
 if ! "$python" -m pymobiledevice3 apps install ${device:+--udid "$device"} "$build/Build/Products/Release-iphoneos/Roneograph.app" >"$build/install.log" 2>&1; then
