@@ -730,6 +730,19 @@ struct AppModelTests {
         #expect(app.model(for: reviewed.id) == nil)
     }
 
+    @Test func opensTheCameraToTakeAPageAgainOnlyOnce() async throws {
+        let fixture = try Fixture()
+        let app = AppModel(processor: fixture.processor, settings: fixture.settings)
+        let scan = await fixture.capturedScan(in: app)
+        let page = try #require(scan.scan.pages.first?.id)
+        app.retake(page, of: scan)
+        #expect(app.camera === scan)
+        #expect(app.retaking == page)
+        app.closeCamera()
+        #expect(app.retaking == nil)
+        #expect(app.path == [scan.id])
+    }
+
     /// Scans written by another version used to stay hidden on the iPhone for good, out of reach of every deletion.
     @Test func everyRefreshDeletesTheScansThisVersionCannotOpen() throws {
         let fixture = try Fixture()

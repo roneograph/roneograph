@@ -17,6 +17,7 @@ Capturing:
 - Scan opens the camera, which captures a page on its own once it is held still; a Manual mode leaves it to the shutter.
 - Captures each page once: turning pages in a pile does not take the same page twice.
 - Tells you what to fix: move closer or farther, more light, a dirty lens; a flash helps in dark rooms.
+- Stops with a sound and a vibration on a page that could not be read, such as a blurry one, to retake it in its place or keep it; a page that looks blank can be deleted in one tap. The review screen and Home repeat the warning, and sending asks first, until the page is retaken, deleted or kept.
 - Adds pages to a scan at any time, even days later.
 
 Cleaning up:

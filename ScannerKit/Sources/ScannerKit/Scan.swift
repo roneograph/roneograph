@@ -21,8 +21,8 @@ public struct ScanPage: Identifiable, Equatable, Sendable, Codable {
     public var revision: Int
     /// Bumped on every recrop, which writes a new flat page, so the one scan.json points to stays until the scan is saved.
     public var crop = 0
-    /// Whether text was read on the page as it is cut and turned now; nil until it is read.
-    public var hasText: Bool?
+    /// What reading the page as it is cut and turned now told; nil until it is read.
+    public var reading: PageReading?
 
     public init(id: UUID = UUID(), quad: Quad?, analysis: PageAnalysis, cleanup: CleanupSettings = .init(), revision: Int = 0) {
         self.id = id
@@ -35,10 +35,24 @@ public struct ScanPage: Identifiable, Equatable, Sendable, Codable {
 
     public var look: PageLook { cleanup.look ?? analysis.suggestedLook }
 
+    /// Why the page needs a look, until the user keeps it.
+    public var problem: PageProblem? {
+        switch reading {
+        case .unreadable: .unreadable
+        case .blank: .blank
+        case .readable, .kept, nil: nil
+        }
+    }
+
     /// Turns the page a quarter turn clockwise; its text is to be read again.
     public mutating func rotate() {
         analysis.orientation = analysis.orientation.turned
-        hasText = nil
+        readAgain()
+    }
+
+    /// Has the text of the page read again, once it is cut or turned anew; a page the user kept stays kept.
+    mutating func readAgain() {
+        if reading != .kept { reading = nil }
     }
 }
 
@@ -47,10 +61,13 @@ public struct PendingPage: Identifiable, Equatable, Sendable, Codable {
     public let id: UUID
     /// Where the page was seen live, when it is not found on the photo.
     public var liveQuad: Quad?
+    /// The page this one takes the place of once made, when it is taken again.
+    public var replaces: UUID?
 
-    public init(id: UUID = UUID(), liveQuad: Quad?) {
+    public init(id: UUID = UUID(), liveQuad: Quad?, replaces: UUID? = nil) {
         self.id = id
         self.liveQuad = liveQuad
+        self.replaces = replaces
     }
 }
 

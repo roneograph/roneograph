@@ -147,6 +147,57 @@ struct SendBarModelTests {
         #expect(app.sendFooter(for: scan, waiting: bar.waiting).text == (storageFull ? "1 page · the iPhone storage is full" : "1 page · the PDF could not be made"))
     }
 
+    /// Two pages that cannot be read, in one scan, whose PDF is made.
+    private func unreadableScan() async throws -> (Fixture, ScanModel) {
+        let fixture = try Fixture { _ in [] }
+        let scan = await fixture.scanModel(pages: 2)
+        await scan.preparePDF()
+        return (fixture, scan)
+    }
+
+    @Test func asksBeforeSendingPagesThatNeedALookThenKeepsThem() async throws {
+        let (fixture, scan) = try await unreadableScan()
+        tap(.paperless, [scan])
+        try await waitUntil { bar.question != nil }
+        #expect(sent.methods.isEmpty)
+        #expect(bar.waiting == nil)
+        let question = try #require(bar.question)
+        #expect([question.title, question.message] == ["2 pages to check", "Archive this scan anyway?"])
+
+        bar.sendAnyway(question)
+        try await waitUntil { !sent.methods.isEmpty }
+        #expect(sent.methods == [.paperless])
+        #expect(bar.question == nil)
+        #expect(scan.scan.pageAlerts.isEmpty)
+        #expect(scan.hasCurrentPDF)
+        withExtendedLifetime(fixture) {}
+    }
+
+    @Test func sendsNothingWhenThePagesAreCheckedFirst() async throws {
+        let (fixture, scan) = try await unreadableScan()
+        scan.keepPage(scan.scan.pages[0].id)
+        tap(.share, [scan])
+        try await waitUntil { bar.question != nil }
+        #expect(bar.question?.title == "Page 2 could not be read")
+        #expect(bar.question?.message == "Share this scan anyway?")
+        bar.dismissQuestion()
+
+        let other = await fixture.scanModel(pages: 1)
+        other.keepPage(other.scan.pages[0].id)
+        tap(.paperless, [scan, other])
+        try await waitUntil { bar.question != nil }
+        #expect(bar.question?.message == "In \(scan.scan.title). Archive these scans anyway?")
+        bar.dismissQuestion()
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(sent.methods.isEmpty)
+
+        scan.keepPage(scan.scan.pages[1].id)
+        tap(.share, [scan])
+        try await waitUntil { !sent.methods.isEmpty }
+        #expect(bar.question == nil)
+        withExtendedLifetime(fixture) {}
+    }
+
     @Test func nothingToSendWithoutScans() {
         tap(.share, [])
         #expect(bar.waiting == nil)

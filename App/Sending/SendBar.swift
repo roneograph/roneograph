@@ -8,6 +8,8 @@ import SwiftUI
 struct SendBar: View {
     let app: AppModel
     let scan: ScanModel
+    /// Shows a page that needs a look.
+    let check: (PageAlert) -> Void
     @State private var showingShare = false
     @State private var confirmingDelete = false
     @State private var sending = SendBarModel()
@@ -62,6 +64,7 @@ struct SendBar: View {
                 PaperlessSetupView(ownerID: owner.id, settings: app.settings, archiver: archiver)
             }
         }
+        .sendQuestion(of: sending, check: check)
         .alert("The PDF could not be archived", isPresented: $archivingFailed) {
             Button("OK") {}
         } message: {
@@ -143,6 +146,20 @@ struct SendBar: View {
     private func delete() {
         withAnimation {
             app.delete(scan.id)
+        }
+    }
+}
+
+extension View {
+    /// Asks whether to send pages that need a look, or to check the first of them.
+    func sendQuestion(of sending: SendBarModel, check: @escaping (PageAlert) -> Void) -> some View {
+        alert(sending.question?.title ?? "", isPresented: Binding(get: { sending.question != nil }, set: { if !$0 { sending.dismissQuestion() } }), presenting: sending.question) { question in
+            Button(question.method.title) { sending.sendAnyway(question) }
+            Button("Check", role: .cancel) {
+                if let alert = question.alerts.first { check(alert) }
+            }
+        } message: { question in
+            Text(question.message)
         }
     }
 }

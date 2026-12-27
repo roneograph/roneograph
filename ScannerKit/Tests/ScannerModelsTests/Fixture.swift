@@ -16,13 +16,20 @@ final class Fixture {
     /// Keeps the models alive, as the app model does.
     private var models: [ScanModel] = []
 
-    /// `readText` reads the text of the pages instead of Vision.
-    init(background: (any BackgroundActivity)? = nil, readText: (@Sendable (CIImage) async throws -> [TextLine])? = nil) throws {
+    /// `readText` reads the text of the pages instead of Vision; by default, enough for a page to be readable, telling nothing of the document.
+    init(background: (any BackgroundActivity)? = nil, readText: @escaping @Sendable (CIImage) async throws -> [TextLine] = { _ in Fixture.legible }) throws {
         store = ScanStore(scansDirectory: root.appending(path: "Application Support/Scans"), documentsDirectory: root.appending(path: "Documents"), keptDirectory: root.appending(path: "Application Support/Kept Scans"))
         try FileManager.default.createDirectory(at: store.documentsDirectory, withIntermediateDirectories: true)
         defaults = UserDefaults(suiteName: suite)!
         settings = SettingsStore(defaults: defaults)
-        processor = if let readText { ScanProcessor(store: store, paper: .a4, background: background, readText: readText) } else { ScanProcessor(store: store, paper: .a4, background: background) }
+processor = ScanProcessor(store: store, paper: .a4, background: background, readText: readText)
+    }
+
+    /// Reads the text drawn on the page, as the app does.
+    nonisolated static let vision: @Sendable (CIImage) async throws -> [TextLine] = { try await TextReader().lines(in: $0) }
+
+    nonisolated static let legible = (0..<8).map { line in
+        TextLine(text: "and so on until the end of the page, line after line", frame: CGRect(x: 0.1, y: 0.4 + Double(line) * 0.03, width: 0.7, height: 0.012))
     }
 
     deinit {

@@ -52,17 +52,17 @@ struct Roneograph {
 }
 
 extension XCTestCase {
-    /// A folder holding one photo of a page, removed once the test is done.
-    func pagePhotos() throws -> URL {
+    /// A folder holding one photo of a page with these lines, removed once the test is done.
+    func pagePhotos(lines: [String] = ["Lumen Energy", "Invoice 2026-118", "Total 42.00"]) throws -> URL {
         let photos = FileManager.default.temporaryDirectory.appending(path: "RoneographUITests-\(UUID().uuidString)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: photos, withIntermediateDirectories: true)
         addTeardownBlock { try? FileManager.default.removeItem(at: photos) }
-        try Self.photo().write(to: photos.appending(path: "page.jpg"))
+        try Self.photo(lines: lines).write(to: photos.appending(path: "page.jpg"))
         return photos
     }
 
-    /// A sheet of paper with a few lines, on a dark table.
-    private static func photo() -> Data {
+    /// A sheet of paper with these lines, on a dark table.
+    private static func photo(lines: [String]) -> Data {
         let size = CGSize(width: 900, height: 1200)
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
@@ -72,7 +72,7 @@ extension XCTestCase {
             UIColor.white.setFill()
             context.fill(CGRect(x: 100, y: 100, width: 700, height: 990))
             let attributes: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 28), .foregroundColor: UIColor.black]
-            for (index, line) in ["Lumen Energy", "Invoice 2026-118", "Total 42.00"].enumerated() {
+            for (index, line) in lines.enumerated() {
                 line.draw(at: CGPoint(x: 160, y: 180 + index * 60), withAttributes: attributes)
             }
         }

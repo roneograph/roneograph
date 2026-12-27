@@ -58,6 +58,7 @@ struct HomeView: View {
             .presentationDetents([.medium, .large])
             .ignoresSafeArea()
         }
+        .sendQuestion(of: sending) { app.open($0.scanID) }
         .alert("The PDFs could not be archived", isPresented: $archivingFailed) {
             Button("OK") {}
         } message: {
@@ -240,6 +241,13 @@ private struct ScanRow: View {
                 Text(scan.status).foregroundStyle(.secondary)
             }
             .lineLimitUnlessAccessibilitySize(1)
+        } else if !scan.alertsOnHome.isEmpty {
+            Text(scan.status)
+                .fontWeight(.semibold)
+                .foregroundStyle(.black)
+                .lineLimitUnlessAccessibilitySize(1)
+                .padding(.horizontal, 8).padding(.vertical, 1)
+                .background(Color(.warningFill), in: RoundedRectangle(cornerRadius: 9))
         } else {
             Text(scan.status).foregroundStyle(Color(.warning)).lineLimitUnlessAccessibilitySize(1)
         }

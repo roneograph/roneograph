@@ -6,6 +6,8 @@ import SwiftUI
 struct PageViewer: View {
     let scan: ScanModel
     @State var selection: UUID
+    /// Called with the page to take again, before the viewer closes.
+    let retake: (UUID) -> Void
     @State private var cropping: ScanPage?
     @State private var confirmingDelete = false
     @Environment(\.dismiss) private var dismiss
@@ -43,10 +45,21 @@ struct PageViewer: View {
     private var tools: some View {
         if let page {
             VStack(spacing: 12) {
-                if let warning = scan.noTextWarning(for: page) {
-                    NoTextWarning(text: warning)
-                        .font(.footnote)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                if let alert = scan.scan.pageAlerts.first(where: { $0.id == page.id }) {
+                    VStack(spacing: 8) {
+                        PageWarning(title: alert.title, advice: alert.problem.advice) {}
+                        HStack(spacing: 8) {
+                            Button { scan.keepPage(page.id) } label: { Text("Keep").frame(maxWidth: .infinity) }
+                                .buttonStyle(.glass)
+                            Button {
+                                retake(page.id)
+                                dismiss()
+                            } label: { Text("Retake").frame(maxWidth: .infinity) }
+                                .buttonStyle(.glassProminent)
+                        }
+                        .fontWeight(.semibold)
+                        .controlSize(.large)
+                    }
                 }
                 LookPicker(look: Binding(get: { page.cleanup.look }, set: { scan.setLook($0, of: [page.id]) }))
                     .pickerStyle(.segmented)

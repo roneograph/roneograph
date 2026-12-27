@@ -93,10 +93,62 @@ extension ScanModel {
     public var newDocumentTypeMessage: String? {
         paperlessObjects(.documentType) == nil ? nil : "Archiving adds it to Paperless."
     }
+}
 
-    /// On a page with something on it but no text read, in the camera and in Review; nil otherwise.
-    public func noTextWarning(for page: ScanPage) -> String? {
-        hasNoReadableText(page) ? "No text could be read on this page: retake it if it is blurry." : nil
+extension PageProblem {
+    /// On the page itself, in Review.
+    public var title: String {
+        switch self {
+        case .unreadable: "Could not be read"
+        case .blank: "Looks blank"
+        }
+    }
+
+    /// What to do about it.
+    public var advice: String {
+        switch self {
+        case .unreadable: "Retake it if it is blurry."
+        case .blank: "Delete it, or retake it if it is not."
+        }
+    }
+}
+
+extension PageAlert {
+    /// "Page 3 could not be read", "Page 4 looks blank".
+    public var title: String { title(of: "Page \(number)") }
+
+    fileprivate func title(of page: String) -> String {
+        switch problem {
+        case .unreadable: "\(page) could not be read"
+        case .blank: "\(page) looks blank"
+        }
+    }
+}
+
+extension Collection<PageAlert> {
+    /// "Page 3 could not be read", or "2 pages to check"; nil without any.
+    public var title: String? {
+        count > 1 ? "\(count) pages to check" : first?.title
+    }
+}
+
+extension CameraAlert {
+    /// "Page 3 could not be read", "Page 3 of the last scan could not be read" once the camera went on with a new scan.
+    public var title: String {
+        isInLastScan ? page.title(of: "Page \(page.number) of the last scan") : page.title
+    }
+}
+
+@MainActor
+extension SendQuestion {
+    /// "Page 3 could not be read", or "2 pages to check".
+    public var title: String { alerts.title ?? "" }
+
+    /// "Archive this scan anyway?", after the names of the scans with the pages when several are sent.
+    public var message: String {
+        guard scans.count > 1 else { return "\(method.title) this scan anyway?" }
+        let names = scans.filter { !$0.scan.pageAlerts.isEmpty }.map(\.scan.title)
+        return "In \(names.formatted(.list(type: .and).locale(Locale(identifier: "en")))). \(method.title) these scans anyway?"
     }
 }
 
@@ -157,7 +209,7 @@ extension Collection<RememberedValue> {
 }
 
 extension Scan {
-    /// Under the scan's name on Home, where it is and since when: "Shared yesterday", "Archiving…", "Not sent · now".
+    /// Under the scan's name on Home, where it is and since when: "Shared yesterday", "Archiving…", "Not sent · now"; first the pages that need a look.
     public var status: String {
         switch archiving?.state {
         case .uploading: return "Archiving…"
@@ -166,12 +218,13 @@ extension Scan {
         case nil: break
         }
         if let sent { return "\(sent.method.pastTense) \(Self.relative(sent.date))" }
+        if let title = alertsOnHome.title { return title }
         return "Not sent · \(Self.relative(created))"
     }
 
-    /// The pages on Home, captured and still being processed.
+    /// The pages on Home, captured and still being processed, except the ones taken again.
     public var pageCount: Int {
-        pages.count + pending.count
+        pages.count + pending.count { $0.replaces == nil }
     }
 
     /// The row on Home as VoiceOver reads it, with what the thumbnail and the size show: "Water bill, Not sent · now, 3 pages, 120 KB".

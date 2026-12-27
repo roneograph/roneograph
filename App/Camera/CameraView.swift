@@ -8,15 +8,18 @@ struct CameraView: View {
     let camera: CameraModel
     let session: AVCaptureSession
     let scan: ScanModel
+    /// The page of the scan the camera opened to take again.
+    let retaking: UUID?
     let close: () -> Void
     let done: () -> Void
     /// Keeps the pages taken as one scan and returns the new one the next pages go to.
     let next: () -> ScanModel
     @State private var flashOverlay = false
-    @State private var showingLastPage = false
+    @State private var shownPage: CapturedPage?
     /// The name of the scan when the camera opened on a scan that already had pages.
     @State private var addingTo: String?
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack {
@@ -34,7 +37,18 @@ struct CameraView: View {
                 Color.white.opacity(flashOverlay ? 0.7 : 0).ignoresSafeArea().allowsHitTesting(false)
                 VStack(spacing: 12) {
                     topBar
-                    hint
+                    if let alert = camera.alert, alert.page.problem == .blank {
+                        BlankPageBanner(alert: alert) {
+                            shownPage = CapturedPage(scan: alert.scan, id: alert.id)
+                        } delete: {
+                            alert.scan.deleteCapturedPage(alert.id)
+                        } keep: {
+                            alert.scan.keepPage(alert.id)
+                        }
+                        .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
+                    } else {
+                        hint
+                    }
                     Spacer()
                     if let addingTo {
                         Text("Adding to \(Text(addingTo).bold())")
@@ -48,14 +62,24 @@ struct CameraView: View {
                 }
                 .padding()
             }
+            if let alert = camera.alert, alert.page.problem == .unreadable {
+                UnreadablePageCard(alert: alert) {
+                    camera.retake(alert.id, of: alert.scan)
+                } keep: {
+                    alert.scan.keepPage(alert.id)
+                }
+                .transition(reduceMotion ? .opacity : .scale(scale: 0.9).combined(with: .opacity))
+            }
         }
+        .animation(.snappy(duration: 0.25), value: camera.alert)
+        .signals([camera.alert?.page].compactMap(\.self), title: camera.alert?.title)
         .onAppear {
             if !scan.scan.pages.isEmpty { addingTo = scan.scan.title }
             UIApplication.shared.isIdleTimerDisabled = true
         }
         .preferredColorScheme(.dark)
         .statusBarHidden()
-        .task { await camera.start(scan: scan) }
+        .task { await camera.start(scan: scan, retaking: retaking) }
         .onDisappear {
             camera.stop()
             UIApplication.shared.isIdleTimerDisabled = false
@@ -63,7 +87,7 @@ struct CameraView: View {
         .onChange(of: scenePhase) { _, phase in
             UIApplication.shared.isIdleTimerDisabled = phase == .active
         }
-        .onChange(of: showingLastPage) { _, showing in camera.isPaused = showing }
+        .onChange(of: shownPage == nil) { _, isHidden in camera.isPaused = !isHidden }
         .onChange(of: camera.captures) {
             withAnimation(.easeOut(duration: 0.08)) { flashOverlay = true }
             withAnimation(.easeIn(duration: 0.3).delay(0.08)) { flashOverlay = false }
@@ -78,13 +102,11 @@ struct CameraView: View {
         .onCameraCaptureEvent(isEnabled: camera.canCapture) { event in
             if event.phase == .ended { camera.shutter() }
         }
-        .sheet(isPresented: $showingLastPage) {
-            LastPageView(scan: scan) { retake in
-                if retake { camera.retake() }
-            }
-            .presentationDetents([.large])
+        .sheet(item: $shownPage) { page in
+            CapturedPageView(scan: page.scan, id: page.id) { camera.retake(page.id, of: page.scan) }
+                .presentationDetents([.large])
         }
-        .failureAlert(of: scan, isFrontmost: !showingLastPage)
+        .failureAlert(of: scan, isFrontmost: shownPage == nil)
     }
 
     private var topBar: some View {
@@ -125,15 +147,24 @@ struct CameraView: View {
         }
         .font(.subheadline.weight(.semibold))
         .padding(.horizontal, 14).padding(.vertical, 7)
-        .background(camera.hint == .holdStill ? AnyShapeStyle(.tint.opacity(0.9)) : AnyShapeStyle(.black.opacity(0.6)), in: Capsule())
-        .foregroundStyle(.white)
+        .background(hintBackground, in: Capsule())
+        .foregroundStyle(isRetaking ? .black : .white)
         .animation(.default, value: camera.hint)
+    }
+
+    private var isRetaking: Bool {
+        if case .retaking = camera.hint { true } else { false }
+    }
+
+    private var hintBackground: AnyShapeStyle {
+        if isRetaking { return AnyShapeStyle(Color(.warningFill)) }
+        return camera.hint == .holdStill ? AnyShapeStyle(.tint.opacity(0.9)) : AnyShapeStyle(.black.opacity(0.6))
     }
 
     private var bottomBar: some View {
         HStack(alignment: .shutter) {
             Button {
-                showingLastPage = true
+                shownPage = scan.scan.pages.last.map { CapturedPage(scan: scan, id: $0.id) }
             } label: {
                 PageStack(scan: scan, count: camera.pageCount, isWaiting: camera.hasPageInProgress)
             }
@@ -141,7 +172,7 @@ struct CameraView: View {
             .alignmentGuide(.shutter) { $0[VerticalAlignment.center] }
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityLabel(camera.pageCount.counted("page"))
-            .accessibilityValue(camera.hasPageInProgress ? "Processing" : scan.scan.pages.last.flatMap { scan.noTextWarning(for: $0) } ?? "")
+            .accessibilityValue(camera.hasPageInProgress ? "Processing" : "")
 
             Button(action: camera.shutter) {
                 ZStack {
@@ -220,9 +251,6 @@ private struct PageStack: View {
                 PageImage(url: scan.previewURL(of: page), revision: page.revision)
                     .frame(width: 48, height: 60)
                     .clipShape(RoundedRectangle(cornerRadius: 4))
-                    .overlay(alignment: .topLeading) {
-                        if scan.hasNoReadableText(page) { NoTextBadge().offset(x: -8, y: -8) }
-                    }
             } else {
                 RoundedRectangle(cornerRadius: 4).fill(.white.opacity(count > 0 ? 0.3 : 0.12)).frame(width: 48, height: 60)
             }
@@ -239,48 +267,59 @@ private struct PageStack: View {
     }
 }
 
-/// The last page captured, to keep it, take it again or delete it.
-private struct LastPageView: View {
+private struct CapturedPage: Identifiable {
     let scan: ScanModel
-    let done: (_ retake: Bool) -> Void
+    let id: UUID
+}
+
+/// A page captured, to keep it, take it again or delete it.
+private struct CapturedPageView: View {
+    let scan: ScanModel
+    let id: UUID
+    let retake: () -> Void
     @Environment(\.dismiss) private var dismiss
+
+    private var page: ScanPage? { scan.scan.pages.first { $0.id == id } }
 
     var body: some View {
         NavigationStack {
             Group {
-                if let page = scan.scan.pages.last {
+                if let page {
                     VStack(spacing: 12) {
+                        if let alert { PageWarning(title: alert.title, advice: alert.problem.advice) {} }
                         PageImage(url: scan.previewURL(of: page), revision: page.revision)
-                        if let warning = scan.noTextWarning(for: page) {
-                            NoTextWarning(text: warning).font(.subheadline)
-                        }
                     }
                     .padding()
                 }
             }
-            .navigationTitle("Page \(scan.scan.pages.count)")
+            .navigationTitle(scan.number(of: id).map { "Page \($0)" } ?? "")
             .navigationBarTitleDisplayMode(.inline)
             .failureAlert(of: scan)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Keep") { dismiss() }
+                    Button("Keep") {
+                        scan.keepPage(id)
+                        dismiss()
+                    }
                 }
-                if scan.canDeleteCapturedPage {
-                    ToolbarItemGroup(placement: .bottomBar) {
-                        Button("Delete", systemImage: "trash", role: .destructive) { remove(retake: false) }
-                        Spacer()
-                        Button("Retake", systemImage: "camera") { remove(retake: true) }
+                ToolbarItemGroup(placement: .bottomBar) {
+                    if scan.canDeleteCapturedPage {
+                        Button("Delete", systemImage: "trash", role: .destructive) {
+                            scan.deleteCapturedPage(id)
+                            dismiss()
+                        }
+                    }
+                    Spacer()
+                    Button("Retake", systemImage: "camera") {
+                        retake()
+                        dismiss()
                     }
                 }
             }
         }
     }
 
-    private func remove(retake: Bool) {
-        if let page = scan.scan.pages.last { scan.deleteCapturedPage(page.id) }
-        done(retake)
-        dismiss()
-    }
+    private var alert: PageAlert? { scan.scan.pageAlerts.first { $0.id == id } }
 }
 
 struct QuadOverlay: View {

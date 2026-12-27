@@ -79,18 +79,77 @@ struct ScanModelTests {
         #expect(model.scan.pages.map(\.id) == captured)
     }
 
-    @Test(arguments: [(14, true, false), (14, false, true), (0, false, false)])
-    func warnsOfAPageWithMarksOnWhichNoTextWasRead(lines: Int, readsText: Bool, warns: Bool) async throws {
-        let line = TextLine(text: "Lumen Energy", frame: CGRect(x: 0.1, y: 0.1, width: 0.4, height: 0.02))
-        let fixture = try Fixture { _ in readsText ? [line] : [] }
+    @Test(arguments: [(14, true, nil), (14, false, PageProblem.unreadable), (0, false, .blank)])
+    func warnsOfAPageThatCannotBeReadOrLooksBlank(lines: Int, readsText: Bool, problem: PageProblem?) async throws {
+        let line = TextLine(text: "Lumen Energy, invoice 2026-118 of 12 November 2026", frame: CGRect(x: 0.1, y: 0.1, width: 0.4, height: 0.02))
+        let fixture = try Fixture { _ in readsText ? Array(repeating: line, count: 14) : [] }
         let model = fixture.scanModel()
         model.addPhoto(SyntheticPhoto.jpeg(lines: lines), liveQuad: .tilted)
         await model.waitUntilIdle()
-        let page = try #require(model.scan.pages.first)
-        #expect(page.hasText == readsText)
-        #expect(model.hasNoReadableText(page) == warns)
-        #expect(model.noTextWarning(for: page) == (warns ? "No text could be read on this page: retake it if it is blurry." : nil))
+        #expect(model.scan.pages.first?.problem == problem)
+        #expect(model.scan.pageAlerts.map(\.problem) == [problem].compactMap(\.self))
         #expect(fixture.store.all().first?.pages == model.scan.pages)
+    }
+
+    @Test func aPageKeptIsNotWarnedOfAnymoreAndItsPDFStaysCurrent() async throws {
+        let fixture = try Fixture { _ in [] }
+        let model = await fixture.scanModel(pages: 2)
+        await model.preparePDF()
+        #expect(model.scan.pageAlerts.map(\.number) == [1, 2])
+        model.keepPage(model.scan.pages[0].id)
+        #expect(model.scan.pageAlerts.map(\.number) == [2])
+        #expect(model.hasCurrentPDF)
+        #expect(fixture.store.all().first?.pages == model.scan.pages)
+
+        model.rotatePage(model.scan.pages[0].id)
+        await model.waitUntilIdle()
+        #expect(model.scan.pageAlerts.map(\.number) == [2])
+    }
+
+    @Test func aPageTakenAgainTakesThePlaceOfTheOldOne() async throws {
+        let fixture = try Fixture()
+        let model = await fixture.scanModel(pages: 3)
+        let old = model.scan.pages.map(\.id)
+        let release = await fixture.holdGate()
+        model.addPhoto(SyntheticPhoto.jpeg(), liveQuad: nil, replacing: old[1])
+        #expect(model.scan.pages.map(\.id) == old, "The old page stays until the new one is made")
+        #expect(model.scan.pageCount == 3)
+        #expect(model.addedPagesProcessing == 0)
+
+        await release()
+        await model.waitUntilIdle()
+        #expect(model.scan.pages.count == 3)
+        #expect([model.scan.pages[0].id, model.scan.pages[2].id] == [old[0], old[2]])
+        #expect(model.scan.pages[1].id != old[1])
+        #expect(!FileManager.default.fileExists(atPath: fixture.store.photoURL(scanID: model.id, pageID: old[1]).path(percentEncoded: false)))
+        #expect(fixture.store.all().first?.pages == model.scan.pages)
+    }
+
+    @Test func aPageStaysWhenThePhotoTakenAgainCannotBeMadeIntoAPage() async throws {
+        let fixture = try Fixture()
+        let model = await fixture.scanModel(pages: 1)
+        let old = model.scan.pages
+        model.addPhoto(Data("not a photo".utf8), liveQuad: nil, replacing: old[0].id)
+        await model.waitUntilIdle()
+        #expect(model.failure != nil)
+        #expect(model.scan.pages == old)
+        #expect(FileManager.default.fileExists(atPath: fixture.store.photoURL(scanID: model.id, pageID: old[0].id).path(percentEncoded: false)))
+    }
+
+    @Test func aFirstPageTakenAgainHasItsDetailsRead() async throws {
+        let fixture = try Fixture()
+        let model = fixture.scanModel()
+        model.readDocument = { _, _, _, _ in DocumentDetector().detect(lines: []) }
+        model.addPhoto(SyntheticPhoto.jpeg(), liveQuad: nil)
+        await model.waitUntilIdle()
+        #expect(model.scan.details.issuer == nil)
+
+        model.readDocument = { _, _, owners, knownIssuers in
+            DocumentDetector().detect(lines: [TextLine(text: "Lumen Energy Ltd", frame: CGRect(x: 0.08, y: 0.04, width: 0.4, height: 0.02))], owners: owners, knownIssuers: knownIssuers)
+        }
+        model.addPhoto(SyntheticPhoto.jpeg(), liveQuad: nil, replacing: model.scan.pages[0].id)
+        await model.waitUntilIdle()
+        #expect(model.scan.details.issuer != nil)
     }
 
     @Test(.timeLimit(.minutes(1)))
@@ -106,12 +165,12 @@ struct ScanModelTests {
         model.addPhoto(SyntheticPhoto.jpeg(), liveQuad: nil)
         for await _ in started { break }
         let page = try #require(model.scan.pages.first)
-        #expect(page.hasText == nil)
-        #expect(!model.hasNoReadableText(page))
+        #expect(page.reading == nil)
+        #expect(page.problem == nil)
 
         read.finish()
         await model.waitUntilIdle()
-        #expect(model.hasNoReadableText(model.scan.pages[0]))
+        #expect(model.scan.pages[0].problem == .unreadable)
     }
 
     @Test func doesNotWarnOfAPageWhoseTextCouldNotBeRead() async throws {
@@ -121,8 +180,8 @@ struct ScanModelTests {
         model.addPhoto(SyntheticPhoto.jpeg(), liveQuad: nil)
         await model.waitUntilIdle()
         let page = try #require(model.scan.pages.first)
-        #expect(page.hasText == nil)
-        #expect(!model.hasNoReadableText(page))
+        #expect(page.reading == nil)
+        #expect(page.problem == nil)
         #expect(model.failure == nil)
     }
 
@@ -142,12 +201,12 @@ struct ScanModelTests {
         let model = fixture.scanModel()
         model.addPhoto(SyntheticPhoto.jpeg(), liveQuad: nil)
         try await fixture.waitUntilGateHasWaiting(1)
-        #expect(model.scan.pages.first?.hasText == nil)
+        #expect(model.scan.pages.first?.reading == nil)
         #expect(model.isReading)
 
         fixture.processor.gate.isPaused = false
         await model.waitUntilIdle()
-        #expect(model.scan.pages.first?.hasText == false)
+        #expect(model.scan.pages.first?.reading == .unreadable)
         #expect(!model.isReading)
     }
 
@@ -170,11 +229,11 @@ struct ScanModelTests {
         model.rotatePage(page.id)
         await model.waitUntilIdle()
         #expect(reads.count == 3)
-        #expect(model.scan.pages[0].hasText == false)
+        #expect(model.scan.pages[0].reading == .unreadable)
         model.recrop(page.id, quad: nil)
         await model.waitUntilIdle()
         #expect(reads.count == 4)
-        #expect(model.scan.pages[0].hasText == false)
+        #expect(model.scan.pages[0].reading == .unreadable)
         await model.buildPDF(delay: .zero)
         #expect(reads.count == 4)
     }
@@ -478,7 +537,7 @@ struct ScanModelTests {
     }
 
     @Test func reusesACorrectedNameForTheNextDocumentFromTheSameIssuer() async throws {
-        let fixture = try Fixture()
+        let fixture = try Fixture(readText: Fixture.vision)
         let photo = try #require(PageExtractor(context: CIContext()).jpegData(of: SyntheticPage(title: "LUMEN ENERGY SAS").render(), quality: 0.9))
         let first = fixture.scanModel()
         first.addPhoto(photo, liveQuad: nil)
@@ -858,7 +917,7 @@ struct ScanModelTests {
     }
 
     @Test func marksTheValuesThatComeFromCorrections() async throws {
-        let fixture = try Fixture()
+        let fixture = try Fixture(readText: Fixture.vision)
         let photo = try #require(PageExtractor(context: CIContext()).jpegData(of: SyntheticPage(title: "LUMEN ENERGY SAS").render(), quality: 0.9))
         let first = fixture.scanModel()
         first.addPhoto(photo, liveQuad: nil)
@@ -914,7 +973,7 @@ struct ScanModelTests {
     }
 
     @Test func reusesTheIssuerAndDocumentTypeCorrectedForTheSameIssuer() async throws {
-        let fixture = try Fixture()
+        let fixture = try Fixture(readText: Fixture.vision)
         let photo = try #require(PageExtractor(context: CIContext()).jpegData(of: SyntheticPage(title: "LUMEN ENERGY SAS").render(), quality: 0.9))
         let first = fixture.scanModel()
         first.addPhoto(photo, liveQuad: nil)
@@ -943,7 +1002,7 @@ struct ScanModelTests {
     }
 
     @Test func reusesACorrectedNameAfterTheIssuerWasCorrectedToo() async throws {
-        let fixture = try Fixture()
+        let fixture = try Fixture(readText: Fixture.vision)
         let photo = try #require(PageExtractor(context: CIContext()).jpegData(of: SyntheticPage(title: "LUMEN ENERGY SAS").render(), quality: 0.9))
         let first = fixture.scanModel()
         first.addPhoto(photo, liveQuad: nil)
@@ -961,7 +1020,7 @@ struct ScanModelTests {
     }
 
     @Test func anotherOwnerNamesTheFileWithItsFormatAndIsReusedForTheIssuer() async throws {
-        let fixture = try Fixture()
+        let fixture = try Fixture(readText: Fixture.vision)
         let holding = try #require(fixture.settings.addOwner("Fernwood Holding"))
         var owner = holding
         owner.fileNameFormat = FileNameFormat(separator: .underscore)
@@ -992,7 +1051,7 @@ struct ScanModelTests {
     }
 
     @Test func readingThePageAgainKeepsSayingTheOwnerIsRemembered() async throws {
-        let fixture = try Fixture()
+        let fixture = try Fixture(readText: Fixture.vision)
         let holding = try #require(fixture.settings.addOwner("Fernwood Holding"))
         let photo = try #require(PageExtractor(context: CIContext()).jpegData(of: SyntheticPage(title: "LUMEN ENERGY SAS").render(), quality: 0.9))
         let first = fixture.scanModel()
@@ -1029,7 +1088,7 @@ struct ScanModelTests {
     }
 
     @Test func aRememberedOwnerIsNotUsedWithASingleOwner() async throws {
-        let fixture = try Fixture()
+        let fixture = try Fixture(readText: Fixture.vision)
         let photo = try #require(PageExtractor(context: CIContext()).jpegData(of: SyntheticPage(title: "LUMEN ENERGY SAS").render(), quality: 0.9))
         let first = fixture.scanModel()
         first.addPhoto(photo, liveQuad: nil)
@@ -1534,7 +1593,7 @@ struct ScanModelTests {
     }
 
     @Test func readsTheFirstPageAgainWithTheNextPageWhenReadingItFailed() async throws {
-        let fixture = try Fixture()
+        let fixture = try Fixture(readText: Fixture.vision)
         let photo = try #require(PageExtractor(context: CIContext()).jpegData(of: SyntheticPage(title: "INVOICE").render(), quality: 0.9))
         let model = fixture.scanModel()
         let fallback = model.scan.title
@@ -1665,7 +1724,7 @@ struct ScanModelTests {
     }
 
     @Test func closingTheSheetWithoutChangesKeepsWhatWasReadMeanwhile() async throws {
-        let fixture = try Fixture()
+        let fixture = try Fixture(readText: Fixture.vision)
         let model = fixture.scanModel()
         let shownName = model.scan.title
         let photo = try #require(PageExtractor(context: CIContext()).jpegData(of: SyntheticPage(title: "INVOICE").render(), quality: 0.9))

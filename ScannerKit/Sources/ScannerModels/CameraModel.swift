@@ -50,11 +50,24 @@ public protocol CameraDevice: AnyObject, Sendable {
     func capturePhoto(flash: FlashMode) async throws -> Data
 }
 
+/// A page captured since the camera opened that needs a look.
+public struct CameraAlert: Identifiable, Equatable {
+    public let scan: ScanModel
+    public let page: PageAlert
+    /// The camera went on with a new scan since the page was captured.
+    public let isInLastScan: Bool
+    public var id: UUID { page.id }
+
+    public static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.page == rhs.page && lhs.isInLastScan == rhs.isInLastScan
+    }
+}
+
 /// The camera screen: tracks the page in the live frames, captures it when it holds still or on the shutter, and tells what to do.
 @MainActor @Observable
 public final class CameraModel {
     public enum Hint: Equatable, Sendable {
-        case pointAtPage, moveFarther, moveCloser, moreLight, cleanLens, holdStill, tapToCapture, captureFailed, cameraUnavailable, added(Int), newScan
+        case pointAtPage, moveFarther, moveCloser, moreLight, cleanLens, holdStill, tapToCapture, captureFailed, cameraUnavailable, added(Int), newScan, retaking(Int), replaced(Int)
 
         public var text: String {
             switch self {
@@ -69,6 +82,8 @@ public final class CameraModel {
             case .cameraUnavailable: "Camera unavailable"
             case .added(let page): "Page \(page) added · next page"
             case .newScan: "New scan · next page"
+            case .retaking(let page): "Retaking page \(page)"
+            case .replaced(let page): "Page \(page) replaced · next page"
             }
         }
 
@@ -80,7 +95,8 @@ public final class CameraModel {
             case .cleanLens: "hand.wave"
             case .captureFailed: "exclamationmark.triangle.fill"
             case .cameraUnavailable: "video.slash"
-            case .added: "checkmark.circle.fill"
+            case .added, .replaced: "checkmark.circle.fill"
+            case .retaking: "arrow.counterclockwise"
             case .newScan: "doc.badge.plus"
             default: nil
             }
@@ -112,8 +128,16 @@ public final class CameraModel {
     private let settings: SettingsStore
     @ObservationIgnored private var trigger = CaptureTrigger()
     @ObservationIgnored private var signature: PageSignature?
-    private var photoTasks: [UUID: (scanID: UUID, task: Task<Void, Never>)] = [:]
+    private var photoTasks: [UUID: (scanID: UUID, replaces: UUID?, task: Task<Void, Never>)] = [:]
     private weak var scan: ScanModel?
+    /// The scans captured since the camera opened, the current one last.
+    private var scans: [ScanModel] = []
+    /// The pages not to warn of: the ones there when the camera opened, and the ones not taken again after all.
+    private var settled: Set<UUID> = []
+    /// The page the next capture replaces.
+    private var retaking: (scan: ScanModel, page: UUID)?
+    /// The number of the page the last capture replaces, until the next one.
+    private var replaced: Int?
 
     public init(device: CameraDevice, settings: SettingsStore) {
         self.device = device
@@ -132,8 +156,29 @@ public final class CameraModel {
     /// The shutter can take a photo: the camera runs and nothing covers it.
     public var canCapture: Bool { isRunning && !isInterrupted && !isCovered }
 
-    /// The last page sheet or the failure alert is shown.
-    private var isCovered: Bool { isPaused || scan?.failure != nil }
+    /// The last page sheet, the failure alert or the warning of an unreadable page is shown.
+    private var isCovered: Bool { isPaused || scan?.failure != nil || alert?.page.problem == .unreadable }
+
+    /// The page to warn of: the first unreadable one, which stops the camera until it is taken again or kept, otherwise the last blank one, blank pages being kept by the next capture.
+    /// None while a page is taken again, as its warning was just answered.
+    public var alert: CameraAlert? {
+        let alerts = alerts
+        return alerts.first { $0.page.problem == .unreadable } ?? alerts.last
+    }
+
+    private var alerts: [CameraAlert] {
+        guard retaking == nil else { return [] }
+        return scans.flatMap { scan in
+            scan.scan.pageAlerts
+                .filter { !settled.contains($0.id) && !isBeingReplaced($0.id, in: scan) }
+                .map { CameraAlert(scan: scan, page: $0, isInLastScan: scan.id != self.scan?.id) }
+        }
+    }
+
+    /// The photo that replaces the page is being taken or processed.
+    private func isBeingReplaced(_ page: UUID, in scan: ScanModel) -> Bool {
+        photoTasks.values.contains { $0.replaces == page } || scan.scan.pending.contains { $0.replaces == page }
+    }
 
     public var autoCapture: Bool {
         get { settings.value.autoCapture }
@@ -142,14 +187,19 @@ public final class CameraModel {
 
     public var hint: Hint {
         if isInterrupted { return .cameraUnavailable }
+        let retaken = retaking.flatMap { $0.scan.number(of: $0.page) }
         switch state {
         case .pageCutOff: return .moveFarther
         case .pageTooSmall: return .moveCloser
-        case .waitingForNextPage: return pageCount == 0 ? .newScan : .added(pageCount)
+        case .waitingForNextPage:
+            if let retaken { return .retaking(retaken) }
+            if let replaced { return .replaced(replaced) }
+            return pageCount == 0 ? .newScan : .added(pageCount)
         case .searching, .steadying, .capture:
             if captureFailed { return .captureFailed }
             if smudged { return .cleanLens }
             if lowLight, quad == nil { return .moreLight }
+            if let retaken { return .retaking(retaken) }
             if quad == nil { return .pointAtPage }
             return autoCapture ? .holdStill : .tapToCapture
         }
@@ -157,14 +207,14 @@ public final class CameraModel {
 
     /// Pages of the scan, including those still being taken or processed.
     public var pageCount: Int {
-        (scan?.scan.pages.count ?? 0) + (scan?.processing ?? 0) + photosBeingTaken
+        (scan?.pageCount ?? 0) + photosBeingTaken
     }
 
     /// A page is still being taken or processed.
-    public var hasPageInProgress: Bool { photosBeingTaken > 0 || (scan?.processing ?? 0) > 0 }
+    public var hasPageInProgress: Bool { photoTasks.values.contains { $0.scanID == scan?.id } || (scan?.processing ?? 0) > 0 }
 
     /// The photos being taken for the scan, not for the one before it.
-    private var photosBeingTaken: Int { photoTasks.values.count { $0.scanID == scan?.id } }
+    private var photosBeingTaken: Int { photoTasks.values.count { $0.scanID == scan?.id && $0.replaces == nil } }
 
     /// The last page sheet can open: it would show the last page captured, not one before it.
     public var canShowLastPage: Bool { !(scan?.scan.pages.isEmpty ?? true) && !hasPageInProgress }
@@ -173,8 +223,13 @@ public final class CameraModel {
         if case .steadying(let progress) = state, autoCapture { progress } else { 0 }
     }
 
-    public func start(scan: ScanModel) async {
+    /// Starts capturing pages for the scan, first the one of its pages to take again, if any.
+    public func start(scan: ScanModel, retaking page: UUID? = nil) async {
         self.scan = scan
+        scans = [scan]
+        settled = Set(scan.scan.pages.map(\.id))
+        retaking = page.map { (scan, $0) }
+        replaced = nil
         trigger.reset()
         state = .searching
         quad = nil
@@ -199,6 +254,7 @@ public final class CameraModel {
     public func stop() {
         isRunning = false
         quad = nil
+        retaking = nil
         device.stop()
     }
 
@@ -211,11 +267,18 @@ public final class CameraModel {
     /// Takes the next pages for another scan; the page in view went to the scan before, so it still waits for another page.
     public func startNext(_ scan: ScanModel) {
         self.scan = scan
+        scans.append(scan)
+        if let retaking { settled.insert(retaking.page) }
+        retaking = nil
+        replaced = nil
     }
 
-    /// Lets the page in view be captured again, once the last page was deleted to retake it.
-    public func retake() {
-        trigger.reset()
+    /// Has the next capture take the place of a page, which stays until then.
+    public func retake(_ page: UUID, of scan: ScanModel) {
+        let isLastCaptured = scan.id == self.scan?.id && scan.scan.pages.last?.id == page && !hasPageInProgress
+        retaking = (scan, page)
+        trigger.retake(isLastCaptured: isLastCaptured, quad: quad, signature: signature)
+        state = .searching
     }
 
     /// Waits until every photo taken is added to the scan and processed.
@@ -254,14 +317,18 @@ public final class CameraModel {
     }
 
     private func capture() {
-        guard let scan, canCapture else { return }
-        let quad = quad, flash = flash, device = device
+        guard let current = scan, canCapture else { return }
+        for alert in alerts { alert.scan.keepPage(alert.id) }
+        let quad = quad, flash = flash, device = device, retaken = retaking, scan = retaken?.scan ?? current
+        retaking = nil
+        replaced = retaken.flatMap { scan.number(of: $0.page) }
         captures += 1
         captureFailed = false
         let id = UUID()
-        photoTasks[id] = (scan.id, Task {
+        photoTasks[id] = (scan.id, retaken?.page, Task {
             defer { photoTasks[id] = nil }
-            if let photo = try? await device.capturePhoto(flash: flash), scan.addPhoto(photo, liveQuad: quad) { return }
+            if let photo = try? await device.capturePhoto(flash: flash), scan.addPhoto(photo, liveQuad: quad, replacing: retaken?.page) { return }
+            if retaking == nil { retaking = retaken }
             captureFailed = true
             trigger.reset()
             state = .searching

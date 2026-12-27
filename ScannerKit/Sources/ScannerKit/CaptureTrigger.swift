@@ -37,6 +37,8 @@ public struct CaptureTrigger: Sendable {
     private var anchor: (quad: Quad, since: TimeInterval)?
     private var lastSeen: TimeInterval?
     private var captured: (quad: Quad?, signature: PageSignature?)?
+    /// The content of the last page captured, kept once another page is in view.
+    private var lastSignature: PageSignature?
     private var lostSince: TimeInterval?
 
     public init() {}
@@ -82,8 +84,16 @@ public struct CaptureTrigger: Sendable {
     /// Records a capture, automatic or manual, so the same page is not captured again.
     public mutating func didCapture(quad: Quad?, signature: PageSignature?) {
         captured = (quad, signature)
+        lastSignature = signature
         anchor = nil
         lostSince = nil
+    }
+
+    /// Lets a page be captured again: right away when it is the last one captured and still in view, otherwise once the page in view, which is another one, is gone.
+    public mutating func retake(isLastCaptured: Bool, quad: Quad?, signature: PageSignature?) {
+        let isAnother = !isLastCaptured || isOther(signature, than: lastSignature)
+        reset()
+        if isAnother, let quad { captured = (quad, signature) }
     }
 
     public mutating func reset() {
@@ -113,9 +123,11 @@ public struct CaptureTrigger: Sendable {
         if Double(quad.maxCornerDistance(to: previous)) > rearmMovement {
             return true
         }
-        if let signature, let previous = captured.signature, signature.distance(to: previous) > rearmContentDistance {
-            return true
-        }
-        return false
+        return isOther(signature, than: captured.signature)
+    }
+
+    private func isOther(_ signature: PageSignature?, than previous: PageSignature?) -> Bool {
+        guard let signature, let previous else { return false }
+        return signature.distance(to: previous) > rearmContentDistance
     }
 }

@@ -10,6 +10,7 @@ final class FakeCamera: CameraDevice, @unchecked Sendable {
     var isAuthorized = true
     var grantsAccess = true
     var failsPhotos = false
+    var photo = SyntheticPhoto.jpeg()
     var onFrame: (@Sendable (LiveFrame) -> Void)?
     var onSmudge: (@Sendable (Float) -> Void)?
     var onInterruption: (@Sendable (Bool) -> Void)?
@@ -25,7 +26,7 @@ final class FakeCamera: CameraDevice, @unchecked Sendable {
     func capturePhoto(flash: FlashMode) async throws -> Data {
         photos += 1
         if failsPhotos { throw PhotoError() }
-        return SyntheticPhoto.jpeg()
+        return photo
     }
 }
 
@@ -38,6 +39,8 @@ final class CameraModelTests {
     let device = FakeCamera()
     let camera: CameraModel
     let scan: ScanModel
+    /// Kept until the test ends, as they delete their folder then.
+    private var fixtures: [Fixture] = []
 
     init() async throws {
         fixture = try Fixture()
@@ -147,10 +150,126 @@ final class CameraModelTests {
     @Test func retakeCapturesThePageInViewAgain() async {
         holdStill(camera, from: 0)
         await camera.waitUntilIdle()
-        camera.retake()
+        let old = scan.scan.pages[0].id
+        camera.retake(old, of: scan)
+        #expect(camera.hint == .retaking(1))
         holdStill(camera, from: 1)
+        #expect(camera.pageCount == 1)
         await camera.waitUntilIdle()
         #expect(device.photos == 2)
+        #expect(scan.scan.pages.count == 1)
+        #expect(scan.scan.pages[0].id != old)
+        #expect(camera.hint == .replaced(1))
+    }
+
+    @Test func anUnreadablePageStopsTheCameraUntilItIsKept() async throws {
+        let (camera, scan) = try await cameraReading { [] }
+        holdStill(camera, from: 0)
+        await camera.waitUntilIdle()
+        let alert = try #require(camera.alert)
+        #expect(alert.title == "Page 1 could not be read")
+        #expect(!camera.canCapture)
+        turnPage(camera, at: 2)
+        camera.shutter()
+        await camera.waitUntilIdle()
+        #expect(scan.scan.pages.count == 1)
+
+        scan.keepPage(alert.id)
+        #expect(camera.alert == nil)
+        #expect(camera.canCapture)
+        turnPage(camera, at: 4)
+        await camera.waitUntilIdle()
+        #expect(scan.scan.pages.count == 2)
+        #expect(camera.alert?.title == "Page 2 could not be read")
+    }
+
+    @Test func anUnreadablePageTakenAgainIsReplacedAndWarnedOfAgainOnlyWhenStillUnreadable() async throws {
+        let (camera, scan) = try await cameraReading { [] }
+        holdStill(camera, from: 0)
+        await camera.waitUntilIdle()
+        let first = try #require(camera.alert)
+        camera.retake(first.id, of: first.scan)
+        #expect(camera.alert == nil)
+        holdStill(camera, from: 2)
+        #expect(camera.alert == nil, "Not warned of while its new photo is made")
+        await camera.waitUntilIdle()
+        #expect(scan.scan.pages.count == 1)
+        let second = try #require(camera.alert)
+        #expect(second.id != first.id)
+        #expect(second.title == "Page 1 could not be read")
+    }
+
+    @Test func aPhotoThatFailsLeavesThePageToTakeAgain() async throws {
+        holdStill(camera, from: 0)
+        await camera.waitUntilIdle()
+        let old = scan.scan.pages[0].id
+        camera.retake(old, of: scan)
+        device.failsPhotos = true
+        camera.shutter()
+        await camera.waitUntilIdle()
+        #expect(camera.hint == .captureFailed)
+
+        device.failsPhotos = false
+        camera.shutter()
+        await camera.waitUntilIdle()
+        #expect(scan.scan.pages.count == 1)
+        #expect(scan.scan.pages[0].id != old)
+    }
+
+    @Test func theNextCaptureKeepsABlankPage() async throws {
+        let (camera, scan) = try await cameraReading(photo: SyntheticPhoto.jpeg(lines: 0)) { [] }
+        holdStill(camera, from: 0)
+        await camera.waitUntilIdle()
+        #expect(camera.alert?.title == "Page 1 looks blank")
+        #expect(camera.canCapture)
+        turnPage(camera, at: 2)
+        #expect(scan.scan.pages[0].reading == .kept)
+        await camera.waitUntilIdle()
+        #expect(camera.alert?.title == "Page 2 looks blank")
+    }
+
+    @Test func warnsOfAPageOfTheScanBefore() async throws {
+        let (camera, scan) = try await cameraReading { [] }
+        holdStill(camera, from: 0)
+        let next = fixture.scanModel(title: "Next")
+        camera.startNext(next)
+        await camera.waitUntilIdle()
+        await scan.waitUntilIdle()
+        let alert = try #require(camera.alert)
+        #expect(alert.title == "Page 1 of the last scan could not be read")
+
+        camera.retake(alert.id, of: alert.scan)
+        camera.shutter()
+        await camera.waitUntilIdle()
+        await scan.waitUntilIdle()
+        #expect(scan.scan.pages.count == 1)
+        #expect(scan.scan.pages[0].id != alert.id)
+        #expect(next.scan.pages.isEmpty)
+    }
+
+    @Test func doesNotWarnOfThePagesThereBeforeTheCameraOpened() async throws {
+        let (camera, scan) = try await cameraReading { [] }
+        scan.addPhoto(SyntheticPhoto.jpeg(), liveQuad: nil)
+        await scan.waitUntilIdle()
+        camera.stop()
+        await camera.start(scan: scan)
+        #expect(scan.scan.pageAlerts.count == 1)
+        #expect(camera.alert == nil)
+    }
+
+    @Test func opensToTakeAPageAgain() async throws {
+        scan.addPhoto(SyntheticPhoto.jpeg(), liveQuad: nil)
+        scan.addPhoto(SyntheticPhoto.jpeg(), liveQuad: nil)
+        await scan.waitUntilIdle()
+        let old = scan.scan.pages.map(\.id)
+        camera.stop()
+        await camera.start(scan: scan, retaking: old[0])
+        #expect(camera.hint == .retaking(1))
+        holdStill(camera, from: 0)
+        await camera.waitUntilIdle()
+        #expect(scan.scan.pages.count == 2)
+        #expect(scan.scan.pages[0].id != old[0])
+        #expect(scan.scan.pages[1].id == old[1])
     }
 
     @Test func aNextScanTakesOnlyTheNextPage() async {
@@ -277,6 +396,25 @@ final class CameraModelTests {
         await camera.start(scan: scan)
         #expect(camera.quad == nil)
         #expect(camera.hint == .pointAtPage)
+    }
+
+    /// A camera started on a new scan whose photos read as these lines.
+    private func cameraReading(photo: Data = SyntheticPhoto.jpeg(), _ lines: @escaping @Sendable () -> [TextLine]) async throws -> (CameraModel, ScanModel) {
+        let fixture = try Fixture { _ in lines() }
+        fixtures.append(fixture)
+        let device = FakeCamera()
+        device.photo = photo
+        let camera = CameraModel(device: device, settings: fixture.settings)
+        let scan = fixture.scanModel()
+        await camera.start(scan: scan)
+        return (camera, scan)
+    }
+
+    /// The page leaves, then another one is held still.
+    private func turnPage(_ camera: CameraModel, at time: TimeInterval) {
+        camera.handle(LiveFrame(quad: nil, imageSize: size, time: time))
+        camera.handle(LiveFrame(quad: nil, imageSize: size, time: time + 0.5))
+        holdStill(camera, from: time + 0.6)
     }
 
     /// Frames of the same page for one second.

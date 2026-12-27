@@ -93,7 +93,7 @@ struct RootView: View {
                 }
         }
         .fullScreenCover(item: Binding { app.camera.map(CameraCover.init) } set: { app.camera = $0?.scan }) { cover in
-            CameraView(camera: camera, session: session, scan: cover.scan, close: app.closeCamera, done: { app.finishCapture(cover.scan) }, next: app.startNextScan)
+            CameraView(camera: camera, session: session, scan: cover.scan, retaking: app.retaking, close: app.closeCamera, done: { app.finishCapture(cover.scan) }, next: app.startNextScan)
         }
         .sheet(isPresented: $app.showingSettings) {
             SettingsView(app: app, settings: app.settings)

@@ -130,6 +130,29 @@ struct CaptureTriggerTests {
         trigger.didCapture(quad: nil, signature: nil)
         #expect(trigger.update(quad: page, at: 0) == .steadying(progress: 0))
     }
+
+    private let written = PageSignature(luminance: (0..<PageSignature.width * PageSignature.height).map { Float($0 % 2) })
+    private let other = PageSignature(luminance: (0..<PageSignature.width * PageSignature.height).map { Float(1 - $0 % 2) })
+
+    @Test func takesThePageInViewAgainEvenWhenThePhoneMoved() {
+        var trigger = CaptureTrigger()
+        let page = Quad.rect(x: 0.1, y: 0.1, width: 0.6, height: 0.8), moved = page.offset(by: 0.15)
+        trigger.didCapture(quad: page, signature: written)
+        trigger.retake(isLastCaptured: true, quad: moved, signature: written)
+        #expect(trigger.update(quad: moved, signature: written, at: 1) == .steadying(progress: 0))
+        #expect(trigger.update(quad: moved, signature: written, at: 1.5) == .capture(moved))
+    }
+
+    @Test(arguments: [true, false])
+    func neverTakesAnotherPageInViewForTheOneToTakeAgain(isLastCaptured: Bool) {
+        var trigger = CaptureTrigger()
+        trigger.didCapture(quad: page, signature: written)
+        trigger.retake(isLastCaptured: isLastCaptured, quad: page, signature: other)
+        #expect(trigger.update(quad: page, signature: other, at: 1) == .waitingForNextPage)
+        #expect(trigger.update(quad: page, signature: other, at: 2) == .waitingForNextPage)
+        _ = trigger.update(quad: page, signature: written, at: 2.1)
+        #expect(trigger.update(quad: page, signature: written, at: 2.6) == .capture(page))
+    }
 }
 
 extension PageSignature {

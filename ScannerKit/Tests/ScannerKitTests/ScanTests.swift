@@ -34,6 +34,9 @@ struct ScanTests {
         scan.read = ReadDocument(details: DocumentDetails(documentType: .letter, issuer: "Lumen"), parts: SuggestedParts(type: "Invoice"))
         scan.remembered = [.name, .issuer]
         scan.sent = Sent(date: Date(timeIntervalSince1970: 1_794_700_000), method: .share)
+        scan.pages = [ScanPage(quad: nil, analysis: .sample)]
+        scan.pages[0].reading = .kept
+        scan.pending = [PendingPage(liveQuad: nil, replaces: scan.pages[0].id)]
         let decoded = try JSONDecoder().decode(Scan.self, from: JSONEncoder().encode(scan))
         #expect(decoded == scan)
     }

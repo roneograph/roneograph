@@ -7,10 +7,18 @@ struct ReviewView: View {
     let scan: ScanModel
     @State private var editing: DocumentField?
     @State private var viewedPage: ScanPage?
+    /// The page to take again once the page viewer is closed.
+    @State private var retaking: UUID?
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
+                if let alert = scan.scan.pageAlerts.first, let title = scan.scan.pageAlerts.title {
+                    PageWarning(title: title, advice: alert.problem.advice) {
+                        Button("Check") { check(alert) }.buttonStyle(WarningButtonStyle(isProminent: true))
+                    }
+                    .padding(.top, 8)
+                }
                 DocumentCard(scan: scan, settings: app.settings) { editing = $0 }
                     .padding(.top, 8)
                 PageGrid(scan: scan, open: { viewedPage = $0 }, addPages: { app.camera = scan })
@@ -20,7 +28,7 @@ struct ReviewView: View {
         }
         .refreshingPaperless(if: app.isConnected(scan.owner)) { [app, scan] in await app.readPaperless(of: [scan.owner.id]) }
         .safeAreaBar(edge: .bottom) {
-            SendBar(app: app, scan: scan)
+            SendBar(app: app, scan: scan, check: check)
         }
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden()
@@ -56,15 +64,25 @@ struct ReviewView: View {
             case .comment: CommentView(scan: scan)
             }
         }
-        .fullScreenCover(item: $viewedPage) { page in
-            PageViewer(scan: scan, selection: page.id)
+        .fullScreenCover(item: $viewedPage, onDismiss: retake) { page in
+            PageViewer(scan: scan, selection: page.id) { retaking = $0 }
         }
+        .signals(scan.scan.pageAlerts, title: nil, isSilent: app.camera != nil)
         .failureAlert(of: scan, isFrontmost: viewedPage == nil && editing == nil && app.camera == nil)
         .onChange(of: scan.isEmpty && scan.failure == nil) { _, pagesFailed in
             if pagesFailed { app.delete(scan.id) }
         }
     }
 
+    private func check(_ alert: PageAlert) {
+        viewedPage = scan.scan.pages.first { $0.id == alert.id }
+    }
+
+    private func retake() {
+        guard let page = retaking else { return }
+        retaking = nil
+        app.retake(page, of: scan)
+    }
 }
 
 /// Hiding the back button turns off swiping back, from the edge or across the page: this turns it on again while the view is in the window.
@@ -121,7 +139,7 @@ private struct PageGrid: View {
             ForEach(Array(scan.scan.pages.enumerated()), id: \.element.id) { index, page in
                 pageButton(page, number: index + 1)
             }
-            ForEach(0..<scan.processing, id: \.self) { _ in
+            ForEach(0..<scan.addedPagesProcessing, id: \.self) { _ in
                 Rectangle().fill(.quaternary).aspectRatio(Paper.a4.aspectRatio, contentMode: .fit).overlay { ProgressView() }
             }
             Button(action: addPages) {
@@ -142,23 +160,30 @@ private struct PageGrid: View {
 
     private func pageButton(_ page: ScanPage, number: Int) -> some View {
         let pages = scan.scan.pages
-        let warning = scan.noTextWarning(for: page)
         return Button { open(page) } label: {
-            VStack(alignment: .leading, spacing: 6) {
-                Color.clear
-                    .aspectRatio(Paper.a4.aspectRatio, contentMode: .fit)
-                    .overlay {
-                        PageImage(url: scan.previewURL(of: page), revision: page.revision, maximumSize: 600)
-                            .shadow(color: .black.opacity(0.18), radius: 3, y: 1)
-                    }
-                if let warning {
-                    NoTextWarning(text: warning).font(.caption)
+            Color.clear
+                .aspectRatio(Paper.a4.aspectRatio, contentMode: .fit)
+                .overlay {
+                    PageImage(url: scan.previewURL(of: page), revision: page.revision, maximumSize: 600)
+                        .shadow(color: .black.opacity(0.18), radius: 3, y: 1)
                 }
-            }
+                .overlay(alignment: .bottom) {
+                    if let problem = page.problem {
+                        Text(problem.title)
+                            .font(.footnote.bold())
+                            .foregroundStyle(.black)
+                            .padding(.vertical, 7)
+                            .frame(maxWidth: .infinity)
+                            .background(Color(.warningFill))
+                    }
+                }
+                .overlay {
+                    if page.problem != nil { Rectangle().strokeBorder(Color(.warningFill), lineWidth: 4).padding(-4) }
+                }
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Page \(number), \(page.look.title)")
-        .accessibilityValue(warning ?? "")
+        .accessibilityValue(page.problem?.title ?? "")
         .accessibilityHint("Changes its look, rotates, crops or deletes it")
         .accessibilityActions {
             if number > 1 {

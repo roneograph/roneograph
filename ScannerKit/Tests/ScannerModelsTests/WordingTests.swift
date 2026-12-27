@@ -101,6 +101,23 @@ struct WordingTests {
         #expect(!scan.status.contains("now"))
     }
 
+    @Test func saysOnHomeWhichPagesOfAScanNotSentNeedALook() {
+        var scan = Scan(name: "bill", title: "Water bill")
+        scan.pages = [ScanPage(quad: nil, analysis: .sample), ScanPage(quad: nil, analysis: .sample)]
+        scan.pages[1].reading = .unreadable
+        #expect(scan.status == "Page 2 could not be read")
+        scan.pages[1].reading = .blank
+        #expect(scan.status == "Page 2 looks blank")
+        scan.pages[0].reading = .unreadable
+        #expect(scan.status == "2 pages to check")
+        scan.archiving = Archiving()
+        #expect(scan.status == "Archiving…")
+        scan.archiving = nil
+        scan.sent = Sent(date: Date(), method: .share)
+        #expect(scan.status == "Shared now")
+        #expect(scan.alertsOnHome.isEmpty)
+    }
+
     @Test func readsTheHomeRowWithItsPagesAndSize() {
         var scan = Scan(name: "bill", title: "Water bill")
         scan.pages = [ScanPage(quad: nil, analysis: .sample), ScanPage(quad: nil, analysis: .sample)]

@@ -51,7 +51,7 @@ public struct ScanProcessor: Sendable {
             updated.quad = quad
             updated.analysis = analysis
             updated.crop += 1
-            updated.hasText = nil
+            updated.readAgain()
             return updated
         }
     }

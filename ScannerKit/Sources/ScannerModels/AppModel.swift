@@ -13,7 +13,11 @@ public final class AppModel {
     /// Scans pushed on Home; only ever one, the scan under review.
     public var path: [UUID] = []
     /// The scan the camera adds pages to, nil when the camera is closed.
-    public var camera: ScanModel?
+    public var camera: ScanModel? {
+        didSet { if camera == nil { retaking = nil } }
+    }
+    /// The page the camera opened to take again.
+    public private(set) var retaking: UUID?
     public var showingSettings = false
     public private(set) var scans: [Scan] = []
     public private(set) var toast: String?
@@ -138,6 +142,12 @@ public final class AppModel {
         model.applyFileName()
         camera = model
         return model
+    }
+
+    /// Opens the camera to take a page of the scan again.
+    public func retake(_ page: UUID, of scan: ScanModel) {
+        retaking = page
+        camera = scan
     }
 
     /// Keeps the pages taken so far as one scan, which waits on Home, and goes on in the camera with a new scan.

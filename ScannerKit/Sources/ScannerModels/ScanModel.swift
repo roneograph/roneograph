@@ -76,7 +76,7 @@ public final class ScanModel: Identifiable {
     }
 
     private var store: ScanStore { processor.store }
-    public var pdfInputs: PDFInputs { PDFInputs(name: scan.name, title: scan.title, comment: scan.comment, details: scan.details, pages: scan.pages) }
+    public var pdfInputs: PDFInputs { PDFInputs(name: scan.name, title: scan.title, comment: scan.comment, details: scan.details, pages: scan.pages.map(\.unread)) }
     public var pdfRequest: PDFRequest { PDFRequest(inputs: pdfInputs, attempt: pdfAttempt) }
     public var fallbackTitle: String { FileNamer.fallback(for: scan.created) }
     /// The name a typed name becomes: trimmed, with single spaces, the first suggestion or the date when empty.
@@ -84,7 +84,9 @@ public final class ScanModel: Identifiable {
     /// Pages captured but not processed yet.
     public var processing: Int { scan.pending.count }
     /// The pages, counting the ones still processed.
-    var pageCount: Int { scan.pages.count + processing }
+    var pageCount: Int { scan.pageCount }
+    /// Pages captured but not processed yet that come after the others, not in the place of one taken again.
+    public var addedPagesProcessing: Int { pageCount - scan.pages.count }
     public var isEmpty: Bool { scan.pages.isEmpty && scan.pending.isEmpty }
     public var isBusy: Bool { processing > 0 || updating > 0 }
     /// Whether the first page is to be read, after the text of the page just made, or is being read.
@@ -150,9 +152,10 @@ public final class ScanModel: Identifiable {
 
     /// Saves the photo and the scan right away, then makes the page; false when the photo could not be saved, and the page is lost.
     /// A scan sent or on its way to Paperless is not sent anymore, as its new pages were not.
+    /// The page takes the place of the one it `replaces`, which stays until then.
     @discardableResult
-    public func addPhoto(_ data: Data, liveQuad: Quad?) -> Bool {
-        let pending = PendingPage(liveQuad: liveQuad)
+    public func addPhoto(_ data: Data, liveQuad: Quad?, replacing replaces: UUID? = nil) -> Bool {
+        let pending = PendingPage(liveQuad: liveQuad, replaces: replaces)
         do {
             try store.savePhoto(data, scanID: scan.id, pageID: pending.id)
         } catch {
@@ -189,9 +192,14 @@ public final class ScanModel: Identifiable {
             }.value
             guard !isDeleted else { return false }
             scan.pending.removeAll { $0.id == pending.id }
-            scan.pages.append(page)
-            save()
-            if scan.pages.count == 1 || scan.read == nil { readsPage = true }
+            let replaced = scan.pages.firstIndex { $0.id == pending.replaces }
+            if let replaced {
+                scan.pages[replaced] = page
+            } else {
+                scan.pages.append(page)
+            }
+            if save(), replaced != nil, let old = pending.replaces { store.deletePageFiles(scanID: scanID, pageID: old) }
+            if scan.pages.first?.id == page.id || scan.read == nil { readsPage = true }
         } catch {
             guard !isDeleted else { return false }
             if processor.gate.isPaused { return true }
@@ -220,14 +228,14 @@ public final class ScanModel: Identifiable {
 
     /// Reads the text of the page unless it is read already, which the PDF then reuses; returns true when it failed while the app was not active, to be read again once it is.
     private func readText(of id: UUID) async -> Bool {
-        guard !isDeleted, let page = scan.pages.first(where: { $0.id == id }), page.hasText == nil else { return false }
+        guard !isDeleted, let page = scan.pages.first(where: { $0.id == id }), page.reading == nil else { return false }
         let processor = processor, scanID = scan.id
         do {
             let lines = try await Task.detached(priority: .userInitiated) {
                 try await processor.text(of: page, scanID: scanID)
             }.value
             guard !isDeleted, let index = scan.pages.firstIndex(where: { $0.id == id }) else { return false }
-            scan.pages[index].hasText = !lines.isEmpty
+            scan.pages[index].reading = PageReading(lines: lines, analysis: scan.pages[index].analysis)
             save()
             return false
         } catch {
@@ -235,9 +243,16 @@ public final class ScanModel: Identifiable {
         }
     }
 
-    /// Whether the page has something on it but no text was read, as on a blurred photo; false until its text is read, and for a blank page.
-    public func hasNoReadableText(_ page: ScanPage) -> Bool {
-        page.hasText == false && page.analysis.hasMarks
+    /// Where a page is in the scan, from 1.
+    public func number(of page: UUID) -> Int? {
+        scan.pages.firstIndex { $0.id == page }.map { $0 + 1 }
+    }
+
+    /// Keeps a page that needs a look as it is: nothing warns of it anymore.
+    public func keepPage(_ id: UUID) {
+        guard let index = scan.pages.firstIndex(where: { $0.id == id }), scan.pages[index].problem != nil else { return }
+        scan.pages[index].reading = .kept
+        save()
     }
 
     /// Keeps `readsPage` set while the page is to be read again, as reading it failed while the app was not active.
@@ -755,5 +770,14 @@ public final class ScanModel: Identifiable {
     /// Says when the iPhone storage is full, as freeing space is then what helps.
     private func fail(_ message: String, because error: any Error) {
         failure = error.isStorageFull ? "\(message): the iPhone storage is full." : "\(message)."
+    }
+}
+
+private extension ScanPage {
+    /// The page without what its reading told, which does not change the PDF.
+    var unread: Self {
+        var page = self
+        page.reading = nil
+        return page
     }
 }

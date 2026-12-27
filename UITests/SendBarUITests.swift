@@ -13,6 +13,20 @@ final class SendBarUITests: XCTestCase {
         XCTAssertTrue(app.otherElements["ActivityListView"].waitForExistence(timeout: Roneograph.timeout), "The share sheet did not open once the PDF was made")
     }
 
+    func testAsksBeforeSharingABlankPageUntilItIsKept() throws {
+        let roneograph = Roneograph(photos: try pagePhotos(lines: []))
+        let app = roneograph.app
+        XCTAssertTrue(app.staticTexts["Page 1 looks blank, Delete it, or retake it if it is not."].waitForExistence(timeout: Roneograph.timeout), "Review does not warn of the page")
+        roneograph.tap(app.buttons["Share"])
+        let question = app.alerts["Page 1 looks blank"]
+        XCTAssertTrue(question.waitForExistence(timeout: Roneograph.timeout), "Sharing did not ask first")
+        roneograph.tap(question.buttons["Check"])
+        roneograph.tap(app.buttons["Keep"])
+        roneograph.tap(app.buttons["Done"])
+        roneograph.tap(app.buttons["Share"])
+        XCTAssertTrue(app.otherElements["ActivityListView"].waitForExistence(timeout: Roneograph.timeout), "The share sheet did not open once the page was kept")
+    }
+
     func testConnectsPaperlessFromTheFooter() throws {
         let roneograph = Roneograph(photos: try pagePhotos())
         let app = roneograph.app
